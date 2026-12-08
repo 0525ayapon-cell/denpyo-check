@@ -1,0 +1,1420 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E3270">
+<!-- 外への通信は CDN からのライブラリ取得だけに絞る（読み取った番号はどこにも送らない） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://cdn.sheetjs.com; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' blob: data: https://cdn.jsdelivr.net; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>伝票チェック</title>
+<style>
+  :root {
+    --ink: #1E3270;      /* 複写の青 */
+    --ink-soft: #4A5C94;
+    --paper: #F3F6F8;    /* 伝票の紙 */
+    --sheet: #FFFFFF;
+    --rule: #BFCBDD;     /* 罫線 */
+    --text: #14213D;
+    --ok: #0B7A3E;       /* あり */
+    --ng: #C8102E;       /* なし */
+    --guide: #FFB400;    /* 読み取り枠 */
+    --font: "BIZ UDPGothic", "BIZ UDGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+    --num: "BIZ UDGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font); color: var(--text); background: var(--paper);
+    font-size: 16px; line-height: 1.6; -webkit-text-size-adjust: 100%;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--guide); outline-offset: 2px; }
+
+  /* 見出しの帯：伝票の上端の色帯 */
+  .bar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    background: var(--ink); color: #fff;
+  }
+  .bar h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .04em; }
+  .bar .listinfo { margin-left: auto; font-size: 14px; opacity: .92; }
+  .bar .listinfo b { font-family: var(--num); font-variant-numeric: tabular-nums; }
+
+  .tabs { display: flex; background: var(--sheet); border-bottom: 2px solid var(--ink); position: sticky; top: calc(48px + env(safe-area-inset-top)); z-index: 4; }
+  .tabs button {
+    flex: 1; padding: 12px 4px 10px; border: 0; background: none; cursor: pointer;
+    font-size: 16px; color: var(--ink-soft); border-bottom: 4px solid transparent;
+  }
+  .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 14px 14px 40px; }
+  .panel[hidden] { display: none; }
+
+  @media (min-width: 960px) {
+    .tabs { display: none; }
+    main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .panel[hidden] { display: block !important; }
+    #p-scan { grid-row: span 2; }
+  }
+
+  .sheet { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 4px; padding: 16px; margin-bottom: 14px; }
+  .sheet > h2 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+  .muted { color: #5A6478; font-size: 14px; }
+
+  /* カメラ */
+  .viewer { position: relative; background: #0E1630; border-radius: 4px; overflow: hidden; aspect-ratio: 4 / 3; max-height: 64vh; margin: 0 auto; }
+  .viewer video, .viewer canvas.still { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .viewer .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #C9D2EA; padding: 20px; font-size: 15px; }
+  .guide { position: absolute; left: 5%; width: 90%; top: 22%; height: 56%; border: 3px solid var(--guide); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(8, 14, 40, .38); pointer-events: none; }
+  .guide[hidden] { display: none; }
+  .scanline { position: absolute; left: 4%; right: 4%; height: 2px; top: 50%; background: var(--guide); opacity: .8; }
+  @media (prefers-reduced-motion: no-preference) {
+    .viewer.running .scanline { animation: sweep 1.8s ease-in-out infinite alternate; }
+    @keyframes sweep { from { top: 12%; } to { top: 88%; } }
+  }
+  .state { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); min-height: 1.6em; }
+  /* 1回の読み取りにかかった時間（実機の試験用に常に出す） */
+  .perf { position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; border-radius: 3px; background: rgba(8, 14, 40, .72); color: #E8EDFA; font-family: var(--num); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .viewer .shape { position: absolute; right: 8px; top: 8px; min-height: 38px; padding: 4px 12px; border-radius: 3px; border: 1.5px solid var(--guide); background: rgba(8, 14, 40, .72); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+  /* 映像の上にも判定を短く出す（スマホを縦に持つと下の判定が画面の外になることがあるため） */
+  .vbadge { position: absolute; left: 8px; top: 8px; padding: 2px 14px; border-radius: 4px; font-size: 30px; font-weight: 800; letter-spacing: .08em; color: #fff; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+  .vbadge.ok { background: var(--ok); }
+  .vbadge.ng { background: var(--ng); }
+  .viewer .hintline { position: absolute; left: 8px; right: 8px; top: 58px; color: #FFE7A3; font-size: 13px; text-shadow: 0 1px 2px #000; pointer-events: none; }
+  .backup { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); }
+  .backup > p { margin: 0 0 2px; font-size: 13px; color: #5A6478; }
+  /* 画面の中の確かめ（confirm の代わり） */
+  .ask { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; width: min(520px, 94vw); background: var(--sheet); border: 2px solid var(--ink); border-radius: 6px; padding: 14px 16px 12px; box-shadow: 0 10px 30px rgba(8, 14, 40, .35); }
+  .ask p { margin: 0; font-weight: 600; }
+  .ask .actions { margin-top: 10px; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 46px; padding: 8px 16px; border-radius: 4px; cursor: pointer;
+    border: 1.5px solid var(--ink); background: var(--sheet); color: var(--ink); font-weight: 700; font-size: 15px;
+  }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn.small { min-height: 38px; padding: 4px 12px; font-size: 14px; font-weight: 600; }
+  .btn.danger { border-color: var(--ng); color: var(--ng); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .btn input[type=file] { display: none; }
+  label.btn { position: relative; }
+
+  /* 判定：いちばん大事な場所 */
+  .verdict { border-radius: 4px; overflow: hidden; border: 1.5px solid var(--rule); background: var(--sheet); margin-top: 14px; }
+  .verdict .mark {
+    display: flex; align-items: baseline; gap: 14px; padding: 14px 18px;
+    background: #E4E9F2; color: var(--ink-soft);
+  }
+  .verdict .mark strong { font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: .08em; }
+  .verdict .mark span { font-size: 15px; }
+  .verdict.ok .mark { background: var(--ok); color: #fff; }
+  .verdict.ng .mark { background: var(--ng); color: #fff; }
+  .verdict .body { padding: 14px 18px 16px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .verdict.flash .mark { animation: pop .35s ease-out; }
+    @keyframes pop { from { transform: scale(.97); filter: brightness(1.25); } to { transform: none; filter: none; } }
+  }
+
+  /* 伝票番号のます目（伝票の番号欄の見た目） */
+  .masu { display: flex; gap: 4px; flex-wrap: nowrap; font-family: var(--num); }
+  .masu .grp { display: flex; }
+  .masu .grp i {
+    font-style: normal; width: 1.22em; height: 1.6em; display: grid; place-items: center;
+    font-size: clamp(15px, 4vw, 30px); font-weight: 700; color: var(--ink);
+    border: 1.5px solid var(--ink); margin-left: -1.5px; background: #FAFBFE;
+    font-variant-numeric: tabular-nums;
+  }
+  .masu .grp i:first-child { margin-left: 0; }
+  .masu .dash { align-self: center; font-size: clamp(16px, 4vw, 24px); color: var(--ink-soft); }
+  .masu.blank .grp i { color: transparent; border-color: var(--rule); }
+  .meta { margin-top: 8px; font-size: 14px; color: #5A6478; }
+
+  .manual { display: flex; gap: 8px; margin-top: 14px; }
+  .manual input { flex: 1; min-width: 0; min-height: 46px; padding: 6px 12px; border: 1.5px solid var(--rule); border-radius: 4px; font-family: var(--num); font-size: 18px; background: #fff; }
+
+  /* 表 */
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  th { font-weight: 600; color: var(--ink-soft); font-size: 13px; }
+  td.num { font-family: var(--num); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 3px; font-size: 13px; font-weight: 700; color: #fff; }
+  .tag.ok { background: var(--ok); }
+  .tag.ng { background: var(--ng); }
+  .tag.wait { background: none; color: #5A6478; border: 1px solid var(--rule); font-weight: 600; }
+  .scroll { max-height: 52vh; overflow: auto; border-top: 1px solid var(--rule); margin-top: 10px; }
+  .counts { display: flex; gap: 18px; font-size: 15px; margin: 4px 0 2px; flex-wrap: wrap; }
+  .counts b { font-family: var(--num); font-size: 20px; }
+
+  /* 写真から一覧：確認・修正 */
+  .review { margin-top: 12px; border-top: 2px solid var(--ink); padding-top: 10px; }
+  .review[hidden] { display: none; }
+  .review .row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--rule); }
+  .review .row input { flex: 1; min-width: 0; min-height: 40px; padding: 4px 10px; border: 1.5px solid var(--rule); border-radius: 4px; font-family: var(--num); font-size: 17px; }
+  .review .row.bad input { border-color: var(--ng); background: #FFF4F5; }
+  .review .row .why { font-size: 12px; color: var(--ng); width: 7em; }
+  .review .row { flex-wrap: wrap; }
+  .review .row.good .why { color: var(--ok); }
+  .review .row.bad { background: #FFF4F5; border-left: 5px solid var(--ng); padding-left: 6px; }
+  .review .row.bad .why { font-weight: 700; width: 9em; }
+  .review .row .hint { flex-basis: 100%; font-size: 12px; color: #6A4A00; padding: 0 0 2px; }
+  .counts .q b { color: var(--ng); }
+  .counts .q1 b { color: #8A6A00; }
+  .review .fold { margin: 6px 0; width: 100%; text-align: left; }
+  .review .row.once { background: #FFF9E6; border-left: 5px solid #E0B000; padding-left: 6px; }
+  .review .row.once .why { color: #8A6A00; font-weight: 700; width: 9em; }
+  .review .row.once input { border-color: #E0B000; }
+  .progress { height: 6px; background: #E4E9F2; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+  .progress[hidden] { display: none; }
+
+  details.settings { margin-top: 12px; font-size: 15px; }
+  details.settings summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+  details.settings label { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+  details.settings input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--ink); }
+
+  .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 4px; font-size: 15px; z-index: 20; max-width: 92vw; }
+  .toast[hidden] { display: none; }
+  .note { font-size: 13px; color: #5A6478; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>伝票チェック</h1>
+  <div class="listinfo" id="listinfo">一覧 <b>0</b> 件</div>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="p-scan">読む</button>
+  <button role="tab" aria-selected="false" data-tab="p-list">一覧</button>
+  <button role="tab" aria-selected="false" data-tab="p-hist">履歴</button>
+</nav>
+
+<main>
+  <!-- 読む -->
+  <section class="panel" id="p-scan">
+    <div class="sheet">
+      <div class="viewer" id="viewer">
+        <video id="video" playsinline muted></video>
+        <div class="empty" id="empty">伝票番号の数字を黄色い枠に入れて映すと、その場で「あり／なし」を出します。<br>まず「カメラを起動」を押してください。</div>
+        <div class="guide" id="guide" hidden><div class="scanline"></div></div>
+        <div class="hintline" id="hintline" hidden></div>
+        <button class="shape" id="shapeBtn" type="button" hidden>枠を縦に</button>
+        <div class="perf" id="perf" hidden></div>
+        <div class="vbadge" id="vBadge" aria-hidden="true" hidden></div>
+      </div>
+      <p class="state" id="state" aria-live="polite"></p>
+      <div class="verdict" id="verdict" aria-live="assertive">
+        <div class="mark"><strong id="vMark">―</strong><span id="vSub">まだ読んでいません</span></div>
+        <div class="body">
+          <div class="masu blank" id="vMasu"></div>
+          <div class="meta" id="vMeta"></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="camBtn">カメラを起動</button>
+        <button class="btn" id="torchBtn" hidden>ライト</button>
+      </div>
+
+      <div class="backup">
+        <p>カメラでうまく読めないとき</p>
+        <div class="actions">
+          <label class="btn">撮影して読む<input type="file" id="shootFile" accept="image/*" capture="environment"></label>
+          <label class="btn">写真を選ぶ（何枚でも）<input type="file" id="imageFile" accept="image/*" multiple></label>
+          <label class="btn">動画で読む<input type="file" id="videoFile" accept="video/*"></label>
+        </div>
+        <form class="manual" id="manualForm">
+          <input id="manualIn" inputmode="numeric" autocomplete="off" placeholder="番号を手で入れる（12桁）" aria-label="伝票番号を手で入れる">
+          <button class="btn" type="submit">照合</button>
+        </form>
+      </div>
+
+      <details class="settings">
+        <summary>読み取りの設定</summary>
+        <label><input type="checkbox" id="optCheck" checked> 最後の1桁の検算（チェックデジット）が合わない番号は捨てる</label>
+        <label><input type="checkbox" id="optOcr" checked> 数字の文字を読む（切るとバーコードだけ）</label>
+        <label><input type="checkbox" id="optSound" checked> 結果を音と振動で知らせる</label>
+      </details>
+      <p class="note">読み取った番号はこの端末の中だけで扱い、外へは送りません。インターネットにつなぐのは、読み取り用の部品を最初に取ってくるときだけです。</p>
+    </div>
+  </section>
+
+  <!-- 一覧 -->
+  <section class="panel" id="p-list" hidden>
+    <div class="sheet">
+      <h2>照合に使う一覧</h2>
+      <p class="muted" id="listSummary">まだ一覧がありません。Excel・CSV を読み込むか、一覧表の写真から作ってください。</p>
+      <div class="actions">
+        <label class="btn primary">Excel・CSV を読み込む<input type="file" id="listFile" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+        <label class="btn">一覧表の写真から作る（何枚でも）<input type="file" id="listPhoto" accept="image/*" multiple></label>
+      </div>
+      <div class="progress" id="ocrProg" hidden><i></i></div>
+
+      <div class="review" id="review" hidden>
+        <h2>写真から読んだ番号</h2>
+        <div class="counts" id="reviewCounts"></div>
+        <p class="muted" id="reviewNote"></p>
+        <div id="reviewRows"></div>
+        <div class="actions">
+          <button class="btn small" id="revAdd" type="button">行を足す</button>
+          <label class="btn small">写真をもう1枚足す<input type="file" id="revMore" accept="image/*" multiple></label>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="revUse" type="button">この番号を一覧にする</button>
+          <button class="btn" id="revAppend" type="button">今の一覧に足す</button>
+          <button class="btn" id="revSave" type="button">Excel で保存</button>
+          <button class="btn small" id="revCancel" type="button">やめる</button>
+        </div>
+      </div>
+
+      <div class="scroll" id="listWrap" hidden>
+        <table>
+          <thead><tr><th>伝票番号</th><th>読み取り</th></tr></thead>
+          <tbody id="listBody"></tbody>
+        </table>
+      </div>
+      <div class="actions" id="listActions" hidden>
+        <button class="btn small" id="listSave" type="button">一覧を Excel で保存</button>
+        <button class="btn small" id="listCopy" type="button">表をコピー</button>
+        <button class="btn small danger" id="listClear" type="button">一覧を空にする</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 履歴 -->
+  <section class="panel" id="p-hist" hidden>
+    <div class="sheet">
+      <h2>読み取った伝票</h2>
+      <div class="counts"><span>あり <b id="cOk">0</b></span><span>なし <b id="cNg">0</b></span><span>一覧のうち未読 <b id="cLeft">0</b></span></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>時刻</th><th>伝票番号</th><th>結果</th><th>読み方</th></tr></thead>
+          <tbody id="histBody"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="histEmpty">まだありません。読み取ると、ここに1件ずつ残ります。同じ番号は1回だけ残します。</p>
+      <div class="actions">
+        <button class="btn small" id="histCsv" type="button">CSV で保存</button>
+        <button class="btn small" id="histXlsx" type="button">Excel で保存</button>
+        <button class="btn small" id="histCopy" type="button">表をコピー</button>
+        <button class="btn small danger" id="histClear" type="button">履歴を消す</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="ask" id="ask" role="alertdialog" aria-labelledby="askMsg" hidden>
+  <p id="askMsg"></p>
+  <div class="actions">
+    <button class="btn primary" id="askOk" type="button">はい</button>
+    <button class="btn" id="askNo" type="button">やめる</button>
+  </div>
+</div>
+
+<canvas id="work" hidden></canvas>
+
+<script src="denpyo-core.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = window.DenpyoCore;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- ライブラリ（必要になったときに CDN から読む。改ざん検知つき） ----------
+  var LIBS = {
+    zxing: { url: 'https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js', sri: 'sha384-0ASr5PEWAMtTnWsn0PzKmioHVDA4+QqFiJr94io/0DCrGP6E1gRAmbO6O8y5WZW9', global: 'ZXing' },
+    tesseract: { url: 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js', sri: 'sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM', global: 'Tesseract' },
+    xlsx: { url: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', sri: 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT', global: 'XLSX' }
+  };
+  var libPromises = {};
+  function loadLib(name) {
+    var L = LIBS[name];
+    if (window[L.global]) return Promise.resolve(window[L.global]);
+    if (libPromises[name]) return libPromises[name];
+    libPromises[name] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = L.url; s.integrity = L.sri; s.crossOrigin = 'anonymous'; s.async = true;
+      s.onload = function () { window[L.global] ? resolve(window[L.global]) : reject(new Error(name + ' が使えません')); };
+      s.onerror = function () { delete libPromises[name]; reject(new Error(name + ' を読み込めませんでした（電波を確かめてください）')); };
+      document.head.appendChild(s);
+    });
+    return libPromises[name];
+  }
+
+  // ---------- 保存（この端末のブラウザの中だけ） ----------
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('denpyo.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('denpyo.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  var list = store.get('list', []);          // ['000012345678', ...]
+  var listIndex = C.buildIndex(list);
+  var history = store.get('history', []);    // [{t, n, ok, via}]
+  var seen = {};
+  history.forEach(function (h) { seen[h.n] = h; });
+  var settings = store.get('settings', { check: true, ocr: true, sound: true });
+  $('optCheck').checked = settings.check; $('optOcr').checked = settings.ocr; $('optSound').checked = settings.sound;
+  ['optCheck', 'optOcr', 'optSound'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      settings = { check: $('optCheck').checked, ocr: $('optOcr').checked, sound: $('optSound').checked };
+      store.set('settings', settings);
+    });
+  });
+
+  // ---------- 画面の切り替え ----------
+  var tabs = document.querySelectorAll('.tabs button');
+  tabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      tabs.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); $(x.dataset.tab).hidden = x !== b; });
+    });
+  });
+
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  function setState(msg) { $('state').textContent = msg || ''; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function timeStr(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+  function dateTimeStr(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + timeStr(t); }
+  function stamp() { var d = new Date(); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()); }
+
+  // ---------- ます目の表示 ----------
+  function renderMasu(el, n12) {
+    el.innerHTML = '';
+    el.classList.toggle('blank', !n12);
+    var s = n12 || '000000000000';
+    for (var g = 0; g < 3; g++) {
+      if (g) { var d = document.createElement('span'); d.className = 'dash'; d.textContent = '-'; d.setAttribute('aria-hidden', 'true'); el.appendChild(d); }
+      var grp = document.createElement('span'); grp.className = 'grp';
+      for (var i = 0; i < 4; i++) { var c = document.createElement('i'); c.textContent = s[g * 4 + i]; grp.appendChild(c); }
+      el.appendChild(grp);
+    }
+    if (n12) el.setAttribute('aria-label', '伝票番号 ' + C.formatNumber(n12));
+  }
+  renderMasu($('vMasu'), null);
+
+  // ---------- 音 ----------
+  var actx;
+  function beep(ok) {
+    if (!settings.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.connect(g); g.connect(actx.destination);
+      o.frequency.value = ok ? 1320 : 330; o.type = ok ? 'sine' : 'square';
+      g.gain.setValueAtTime(0.18, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + (ok ? 0.18 : 0.5));
+      o.start(); o.stop(actx.currentTime + (ok ? 0.2 : 0.5));
+    } catch (e) {}
+    if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ok ? 60 : [120, 80, 120]);
+  }
+
+  // ---------- 判定 ----------
+  var VIA = { bar: 'バーコード', ocr: '文字', hand: '手入力', photo: '写真' };
+  var shownAt = {};
+  var badgeTimer = null; // 番号ごとに最後に画面に出した時刻
+  // force：手入力・写真のときは、続けて同じ番号でも出し直す
+  // extra：判定の下に添える一言（確定までの秒数など）
+  function judge(n, via, force, extra, note) {
+    var now = Date.now();
+    if (!force && shownAt[n] && now - shownAt[n] < 8000) { shownAt[n] = now; return; } // 映し続けている間は出し直さない
+    shownAt[n] = now;
+    var ok = !!listIndex[n];
+    var v = $('verdict');
+    v.classList.remove('ok', 'ng', 'flash'); void v.offsetWidth;
+    v.classList.add(ok ? 'ok' : 'ng', 'flash');
+    $('vMark').textContent = ok ? 'あり' : 'なし';
+    var bdg = $('vBadge');
+    bdg.textContent = ok ? 'あり' : 'なし'; bdg.className = 'vbadge ' + (ok ? 'ok' : 'ng'); bdg.hidden = false;
+    clearTimeout(badgeTimer); badgeTimer = setTimeout(function () { bdg.hidden = true; }, 3000);
+    renderMasu($('vMasu'), n);
+    var before = seen[n];
+    if (before) {
+      $('vSub').textContent = '読み取り済み';
+      $('vMeta').textContent = timeStr(before.t) + ' に読んだ番号です（履歴には足しません）';
+      beep(ok);
+      return;
+    }
+    $('vSub').textContent = ok ? '一覧にあります' : (list.length ? '一覧にありません' : '一覧がまだありません');
+    $('vMeta').textContent = VIA[via] + 'で読み取り　' + timeStr(now) + (extra ? '　' + extra : '');
+    var rec = { t: now, n: n, ok: ok, via: via };
+    if (note) rec.note = note;
+    history.unshift(rec); seen[n] = rec; store.set('history', history);
+    beep(ok);
+    renderHistory(); renderList();
+  }
+
+  // ---------- 一覧 ----------
+  function setList(nums, how) {
+    var uniq = [], s = {};
+    nums.forEach(function (n) { if (!s[n]) { s[n] = 1; uniq.push(n); } });
+    list = uniq; listIndex = C.buildIndex(list); store.set('list', list);
+    // 履歴の判定を新しい一覧で付け直す
+    history.forEach(function (h) { h.ok = !!listIndex[h.n]; });
+    store.set('history', history);
+    renderList(); renderHistory();
+    toast(how + '：' + list.length + ' 件');
+  }
+  function renderList() {
+    $('listinfo').innerHTML = '一覧 <b>' + list.length + '</b> 件';
+    $('listSummary').textContent = list.length
+      ? list.length + ' 件。読み取った番号がこの中にあれば「あり」、無ければ「なし」と出ます。'
+      : 'まだ一覧がありません。Excel・CSV を読み込むか、一覧表の写真から作ってください。';
+    $('listWrap').hidden = $('listActions').hidden = !list.length;
+    var frag = document.createDocumentFragment();
+    list.forEach(function (n) {
+      var tr = document.createElement('tr');
+      var done = seen[n];
+      tr.innerHTML = '<td class="num"></td><td></td>';
+      tr.children[0].textContent = C.formatNumber(n);
+      tr.children[1].innerHTML = done ? '<span class="tag ok">済 ' + timeStr(done.t) + '</span>' : '<span class="tag wait">まだ</span>';
+      frag.appendChild(tr);
+    });
+    $('listBody').innerHTML = ''; $('listBody').appendChild(frag);
+  }
+  function renderHistory() {
+    var ok = 0, ng = 0;
+    var frag = document.createDocumentFragment();
+    history.forEach(function (h) {
+      if (h.ok) ok++; else ng++;
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td class="num"></td><td></td><td></td>';
+      tr.children[0].textContent = timeStr(h.t);
+      tr.children[1].textContent = C.formatNumber(h.n);
+      tr.children[2].innerHTML = h.ok ? '<span class="tag ok">あり</span>' : '<span class="tag ng">なし</span>';
+      tr.children[3].textContent = (VIA[h.via] || h.via) + (h.note ? '（' + h.note + '）' : '');
+      frag.appendChild(tr);
+    });
+    $('histBody').innerHTML = ''; $('histBody').appendChild(frag);
+    $('histEmpty').hidden = history.length > 0;
+    $('cOk').textContent = ok; $('cNg').textContent = ng;
+    $('cLeft').textContent = list.filter(function (n) { return !seen[n]; }).length;
+  }
+  renderList(); renderHistory();
+
+  // 一覧ファイルの読み込み
+  $('listFile').addEventListener('change', function (e) {
+    var f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    var isCsv = /\.csv$/i.test(f.name) || f.type === 'text/csv';
+    if (isCsv) {
+      f.arrayBuffer().then(function (buf) {
+        var text = decodeText(buf);
+        var nums = C.numbersFromCSV(text);
+        if (!nums.length) return toast('CSV に12桁の伝票番号が見つかりませんでした');
+        setList(nums, f.name + ' を読み込みました');
+      });
+      return;
+    }
+    toast('Excel を読んでいます…');
+    Promise.all([loadLib('xlsx'), f.arrayBuffer()]).then(function (r) {
+      var XLSX = r[0];
+      var wb = XLSX.read(r[1], { type: 'array' });
+      var nums = [];
+      wb.SheetNames.forEach(function (sn) {
+        var rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: null });
+        rows.forEach(function (row) { row.forEach(function (v) { nums = nums.concat(C.numbersFromCell(v)); }); });
+      });
+      if (!nums.length) return toast('Excel に12桁の伝票番号が見つかりませんでした');
+      setList(nums, f.name + ' を読み込みました');
+    }).catch(function (err) { toast(err.message); });
+  });
+  // CSV の文字コード：UTF-8 で読めなければ Shift_JIS
+  function decodeText(buf) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { try { return new TextDecoder('shift_jis').decode(buf); } catch (e2) { return new TextDecoder().decode(buf); } }
+  }
+
+  function download(name, blob) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function saveXlsx(name, aoa, sheet) {
+    return loadLib('xlsx').then(function (XLSX) {
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = aoa[0].map(function () { return { wch: 18 }; });
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheet);
+      var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      download(name, new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      toast(name + ' を保存しました');
+    }).catch(function (err) { toast(err.message); });
+  }
+  // 番号は文字として保存（先頭の0を消さない）
+  function listAoa(nums) { return [['伝票番号', 'ハイフンつき']].concat(nums.map(function (n) { return [n, C.formatNumber(n)]; })); }
+  function histAoa() {
+    return [['日時', '伝票番号', '結果', '読み方']].concat(history.slice().reverse().map(function (h) {
+      return [dateTimeStr(h.t), C.formatNumber(h.n), h.ok ? 'あり' : 'なし', (VIA[h.via] || h.via) + (h.note ? '（' + h.note + '）' : '')];
+    }));
+  }
+  $('listSave').addEventListener('click', function () { saveXlsx('一覧_' + stamp() + '.xlsx', listAoa(list), '一覧'); });
+  $('listClear').addEventListener('click', function () {
+    ask('一覧を空にします。よろしいですか（履歴は残ります）', '空にする', function () { setList([], '一覧を空にしました'); });
+  });
+  $('histCsv').addEventListener('click', function () {
+    download('読み取り履歴_' + stamp() + '.csv', new Blob(['﻿' + C.toCSV(histAoa())], { type: 'text/csv' }));
+    toast('CSV を保存しました');
+  });
+  $('histXlsx').addEventListener('click', function () { saveXlsx('読み取り履歴_' + stamp() + '.xlsx', histAoa(), '履歴'); });
+  $('histCopy').addEventListener('click', function () { copyTable(histAoa(), '履歴の表'); });
+  $('listCopy').addEventListener('click', function () {
+    // 12桁の数字のまま貼ると Excel が数として扱い先頭の0や桁が崩れるので、ハイフンつきで写す
+    copyTable([['伝票番号']].concat(list.map(function (n) { return [C.formatNumber(n)]; })), '一覧の表');
+  });
+  $('histClear').addEventListener('click', function () {
+    ask('履歴を消します。よろしいですか', '消す', function () {
+      history = []; seen = {}; shownAt = {}; store.set('history', history);
+      renderHistory(); renderList(); toast('履歴を消しました');
+    });
+  });
+
+  // ---------- 画面の中の確かめ（confirm の代わり） ----------
+  var askCb = null;
+  function ask(msg, okLabel, cb) {
+    $('askMsg').textContent = msg; $('askOk').textContent = okLabel || 'はい';
+    askCb = cb; $('ask').hidden = false; $('askOk').focus();
+  }
+  $('askOk').addEventListener('click', function () { $('ask').hidden = true; var c = askCb; askCb = null; if (c) c(); });
+  $('askNo').addEventListener('click', function () { $('ask').hidden = true; askCb = null; });
+
+  // ---------- 表をコピー（タブ区切り。Excel にそのまま貼れる） ----------
+  var lastCopy = '';
+  function copyTable(aoa, what) {
+    var text = aoa.map(function (r) {
+      return r.map(function (v) { return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' '); }).join('\t');
+    }).join('\r\n') + '\r\n';
+    lastCopy = text;
+    var done = function () { toast(what + 'をコピーしました（' + (aoa.length - 1) + ' 行）。Excel に貼り付けできます'); };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      if (ok) done(); else toast('コピーできませんでした。Excel・CSV で保存してください');
+    };
+    try {
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  // 手入力
+  $('manualForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var raw = $('manualIn').value;
+    var found = C.extractNumbers(raw, { requireCheck: false });
+    if (!found.length) return toast('12桁の番号を入れてください（ハイフンはあってもなくても可）');
+    var f = found[0];
+    if (!f.valid && settings.check) return toast('最後の1桁の検算が合いません。打ち間違いがないか確かめてください');
+    judge(f.number, 'hand', true);
+    $('manualIn').value = '';
+  });
+
+  // ---------- 文字認識（Tesseract） ----------
+  var ocrWorker = null, ocrReady = null;
+  function getOcr(onProgress) {
+    if (ocrReady) return ocrReady;
+    ocrReady = loadLib('tesseract').then(function (T) {
+      return T.createWorker('eng', 1, {
+        logger: function (m) { if (onProgress && m && typeof m.progress === 'number') onProgress(m); }
+      });
+    }).then(function (w) {
+      ocrWorker = w;
+      return w.setParameters({ tessedit_char_whitelist: '0123456789-*', preserve_interword_spaces: '1' }).then(function () { return w; });
+    }).catch(function (err) { ocrReady = null; throw err; });
+    return ocrReady;
+  }
+  function ocrText(canvas, psm) {
+    return getOcr().then(function (w) {
+      return w.setParameters({ tessedit_pageseg_mode: psm || '11' }).then(function () { return w.recognize(canvas); });
+    }).then(function (r) { return r.data.text || ''; });
+  }
+  // 文字認識しやすいように白黒・拡大
+  function prepForOcr(src, sw, sh, sx, sy, scaleTo) {
+    var cw = sw || src.width, ch = sh || src.height;
+    var k = Math.max(1, Math.min(2.5, (scaleTo || 1600) / cw));
+    var c = document.createElement('canvas');
+    c.width = Math.round(cw * k); c.height = Math.round(ch * k);
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, sx || 0, sy || 0, cw, ch, 0, 0, c.width, c.height);
+    var id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+    for (var i = 0; i < d.length; i += 4) {
+      var y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+      y = y < 110 ? Math.max(0, y - 40) : Math.min(255, y + 40); // 少しだけ濃淡をはっきり
+      d[i] = d[i + 1] = d[i + 2] = y;
+    }
+    g.putImageData(id, 0, 0);
+    return c;
+  }
+
+  // ---------- 写真の文字認識（回転・傾き・赤消しつき） ----------
+  // 写真を canvas に描く。長い辺を longSide にそろえる（小さい写真は拡大）
+  function toCanvas(src, longSide) {
+    var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+    var k = Math.min(3, longSide / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  // 回す（deg：90の倍数はそのまま、小さな角度は白で埋める）
+  function rotateCanvas(src, deg) {
+    deg = ((deg % 360) + 360) % 360;
+    if (!deg) return src;
+    var r = deg * Math.PI / 180, cs = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
+    var c = document.createElement('canvas');
+    c.width = Math.round(src.width * cs + src.height * sn); c.height = Math.round(src.width * sn + src.height * cs);
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.translate(c.width / 2, c.height / 2); g.rotate(r);
+    g.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  }
+  // 明るさだけの小さな版（向き・傾きの判断用）
+  function smallGray(src, longSide) {
+    var k = Math.min(1, longSide / Math.max(src.width, src.height));
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return { gray: C.rgbaToGray(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height), w: c.width, h: c.height };
+  }
+  // 赤い書き込みを消して、少し濃淡をはっきりさせる（その場で書き換え）
+  function cleanCanvas(c) {
+    var g = c.getContext('2d', { willReadFrequently: true });
+    var id = g.getImageData(0, 0, c.width, c.height);
+    var reds = C.removeRed(id.data);
+    g.putImageData(id, 0, 0);
+    return reds;
+  }
+  // 写真1枚から番号を探す。mode：'slip'（伝票。見つかった向きで止める）／'list'（一覧。行ごとに全部拾う）
+  // 戻り値：{ cands:[{number, valid}], rotation, skew, ms }
+  function ocrPhoto(img, mode, onStep) {
+    var t0 = performance.now();
+    var isList = mode === 'list';
+    var xo = isList ? { requireCheck: false } : { requireCheck: false, strict: true };
+    var extract = function (texts) { return C.mergeCandidates(texts.map(function (t) { return C.extractNumbers(t, xo); })); };
+    var plain = toCanvas(img, isList ? 3400 : 2000);
+    var red = null; // 赤消しした版（伝票は必要になったときだけ作る）
+    var variant = function (v) {
+      if (v === 'red' || isList) {
+        if (!red) { red = document.createElement('canvas'); red.width = plain.width; red.height = plain.height; red.getContext('2d').drawImage(plain, 0, 0); cleanCanvas(red); }
+        return red;
+      }
+      if (v === 'small') return enlarge(plain, 0.6);
+      return plain;
+    };
+    var sg = smallGray(plain, 700);
+    var dir = C.lineDirection(sg.gray, sg.w, sg.h);
+    var order = dir.turn ? [90, 270, 0, 180] : [0, 180, 90, 270];
+    var best = null, log = [], score = {};
+    // 1つの向き・1つの版を読む。戻り値 { texts, cands, good, c }
+    function readOne(rot, v, psm) {
+      var c = rotateCanvas(variant(v), rot);
+      var s2 = smallGray(c, 900);
+      var skew = C.estimateSkew(s2.gray, s2.w, s2.h, { maxDeg: 10, step: 0.5 });
+      // 伝票は 3 度未満の傾きは直さない（文字認識は少しの傾きなら読める。色刷りの枠線で角度を読み違えて悪くなることがあった）
+      if (!isList && Math.abs(skew) < 3) skew = 0;
+      if (skew) c = rotateCanvas(c, -skew);
+      if (onStep) onStep(rot, skew);
+      return ocrText(c, psm).then(function (t) {
+        log.push({ rot: rot, skew: skew, v: v, psm: psm, text: t });
+        // 向きらしさ：「数字-数字」の並びと4桁以上の数字の数（正しい向きほど多い）
+        score[rot] = (score[rot] || 0) + (t.match(/\d{2,}-\d{2,}/g) || []).length * 3 + (t.match(/\d{4,}/g) || []).length;
+        var cands = extract([t]);
+        return { texts: [t], cands: cands, good: cands.filter(function (x) { return x.valid; }).length, c: c, rot: rot, skew: skew };
+      });
+    }
+    function keep(r) { if (!best || r.good > best.good) best = { cands: r.cands, good: r.good, rotation: r.rot, skew: r.skew, texts: r.texts }; }
+
+    if (isList) {
+      // 一覧：行ごと（psm 6）で4つの向きを試し、3件以上出た向きで、横の帯に分けて拡大して読み直し、全部をまとめる
+      var li = 0;
+      var nextList = function () {
+        if (li >= order.length) return Promise.resolve();
+        return readOne(order[li++], 'red', '6').then(function (r) {
+          // まばらな文字（psm 11）でも読んで足す（きれいな印刷はこちらが強く、ぼやけた写真は psm 6 が強い）
+          return ocrText(r.c, '11').then(function (t11) {
+            log.push({ rot: r.rot, skew: r.skew, v: 'red', psm: '11', text: t11 });
+            r.texts.push(t11); r.cands = extract(r.texts); r.good = r.cands.filter(function (x) { return x.valid; }).length;
+            return r;
+          });
+        }).then(function (r) {
+          keep(r);
+          if (r.good < 3) return nextList();
+          return readBands(r.c, r.texts).then(function () {
+            var all = extract(r.texts);
+            best = { cands: all, good: all.filter(function (x) { return x.valid; }).length, rotation: r.rot, skew: r.skew, texts: r.texts };
+          });
+        });
+      };
+      return nextList().then(finish);
+    }
+
+    // 伝票：見つかった時点で、同じ向き・同じ版を行ごと（psm 6）でも読んで足す（1枚に番号が何件もある計算書など）
+    function done(r) {
+      return ocrText(r.c, '6').then(function (t6) {
+        log.push({ rot: r.rot, skew: r.skew, v: 'same', psm: '6', text: t6 });
+        r.texts.push(t6);
+        var all = extract(r.texts);
+        best = { cands: all, good: all.filter(function (x) { return x.valid; }).length, rotation: r.rot, skew: r.skew, texts: r.texts };
+        return true;
+      });
+    }
+    // 1段目：4つの向きをそのまま（まばらな文字 psm 11）
+    var jobs = order.map(function (r) { return [r, 'plain']; });
+    var ji = 0, phase2 = false;
+    function nextSlip() {
+      if (ji >= jobs.length) {
+        if (phase2) return Promise.resolve();
+        // 2段目：向きらしさの高い2つの向きだけ、赤消し・縮小（0.6倍）・拡大（1.5倍）の版で読み直す（いちばん高い向きは行ごと psm 6 でも）
+        phase2 = true;
+        var top = order.slice().sort(function (a, b) { return (score[b] || 0) - (score[a] || 0); }).slice(0, 2);
+        jobs = [];
+        top.forEach(function (r, k) { jobs.push([r, 'red'], [r, 'small'], [r, 'big']); if (k === 0) jobs.push([r, 'p6']); });
+        ji = 0;
+      }
+      var j = jobs[ji++];
+      var p = j[1] === 'big'
+        ? (function () {
+            var c = enlarge(rotateCanvas(plain, j[0]), 1.5);
+            return ocrText(c, '11').then(function (t) {
+              log.push({ rot: j[0], skew: 0, v: 'big', psm: '11', text: t });
+              var cands = extract([t]);
+              return { texts: [t], cands: cands, good: cands.filter(function (x) { return x.valid; }).length, c: c, rot: j[0], skew: 0 };
+            });
+          })()
+        : j[1] === 'p6' ? readOne(j[0], 'plain', '6') : readOne(j[0], j[1], '11');
+      return p.then(function (r) {
+        keep(r);
+        if (r.good >= 1) return done(r);
+        return nextSlip();
+      });
+    }
+    return nextSlip().then(finish);
+
+    function finish() {
+      var r = best || { cands: [], rotation: 0, skew: 0 };
+      r.ms = Math.round(performance.now() - t0); r.log = log;
+      return r;
+    }
+    function enlarge(c, k) {
+      k = Math.min(k, 4200 / Math.max(c.width, c.height));
+      var s = document.createElement('canvas');
+      s.width = Math.round(c.width * k); s.height = Math.round(c.height * k);
+      var g = s.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(c, 0, 0, s.width, s.height);
+      return s;
+    }
+    // 横の帯（10本・上下に1/4ずつ重ねる）に分け、1.5倍にして行ごとに読む。1行が2本の帯に入るので、同じ番号を2回読める
+    function readBands(c, texts) {
+      var bands = 10, bh = Math.ceil(c.height / bands), ov = Math.round(bh * 0.25);
+      var k = Math.min(1.5, 5200 / c.width);
+      var p = Promise.resolve();
+      for (var b = 0; b < bands; b++) (function (b) {
+        p = p.then(function () {
+          var y = Math.max(0, b * bh - ov), hh = Math.min(c.height - y, bh + 2 * ov);
+          var s = document.createElement('canvas');
+          s.width = Math.round(c.width * k); s.height = Math.round(hh * k);
+          var g = s.getContext('2d'); g.imageSmoothingQuality = 'high';
+          g.drawImage(c, 0, y, c.width, hh, 0, 0, s.width, s.height);
+          if (onStep) onStep(-1, b + 1);
+          return ocrText(s, '6').then(function (t) { texts.push(t); });
+        });
+      })(b);
+      return p;
+    }
+  }
+
+  // ---------- バーコード ----------
+  var zxReader = null;
+  function getZx() {
+    if (zxReader) return Promise.resolve(zxReader);
+    return loadLib('zxing').then(function (Z) {
+      var hints = new Map();
+      hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.CODABAR, Z.BarcodeFormat.ITF, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39]);
+      hints.set(Z.DecodeHintType.TRY_HARDER, true);
+      var r = new Z.MultiFormatReader(); r.setHints(hints);
+      zxReader = { Z: Z, r: r, hints: hints };
+      return zxReader;
+    });
+  }
+  getZx().catch(function () {}); // 先に読んでおく（失敗しても自前の NW-7 読み取りは動く）
+  function zxDecode(canvas) {
+    if (!zxReader) return null;
+    var Z = zxReader.Z;
+    try {
+      var src = new Z.HTMLCanvasElementLuminanceSource(canvas);
+      var bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(src));
+      var res = zxReader.r.decode(bmp, zxReader.hints);
+      return res ? res.getText() : null;
+    } catch (e) { return null; }
+  }
+  var bd = null;
+  if ('BarcodeDetector' in window) {
+    try {
+      window.BarcodeDetector.getSupportedFormats().then(function (fm) {
+        var want = ['codabar', 'itf', 'code_128', 'code_39'].filter(function (x) { return fm.indexOf(x) >= 0; });
+        if (want.length) bd = new window.BarcodeDetector({ formats: want });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  // 1枚の絵から番号を探す（バーコード）。戻り値 [番号...]
+  var frameNo = 0;
+  function findBarcodes(canvas, gray, w, h, useZx) {
+    var out = {};
+    var counts = C.scanGray(gray, w, h, { rows: 28, cols: 20 });
+    Object.keys(counts).forEach(function (n) { out[n] = 1; });
+    if (!Object.keys(out).length && useZx) {
+      var t = zxDecode(canvas);
+      var n = t && C.numberFromBarcode(t);
+      if (n) out[n] = 1;
+    }
+    return Object.keys(out);
+  }
+
+  // ---------- 読み取りの流れ（カメラ・動画で共通） ----------
+  // 2本立て：
+  //  ・バーコード（速い。0.2秒ごと。画面の中で軽く）
+  //  ・数字の文字（主。下ごしらえは Web Worker、文字認識は Tesseract の Worker。前の1回が終わったらすぐ次）
+  var work = $('work');
+  var wctx = work.getContext('2d', { willReadFrequently: true });
+  var bwork = document.createElement('canvas');
+  var bctx = bwork.getContext('2d', { willReadFrequently: true });
+  var video = $('video');
+  var running = null; // 'camera' | 'file' | null
+  var runId = 0;      // 止めたら増やす（止める前に始まった読み取りの結果を捨てるため）
+  var stream = null;
+  var barVoter = new C.Voter({ windowMs: 2500, need: 2 });
+  var ocrVoter = new C.FrameVoter({ windowMs: 6000, need: 2 });
+  var barTimer = null, ocrTimer = null, bdBusy = false;
+
+  // 枠の形：'h' 横長（文字が横向き）／'v' 縦長（紙が横向きで文字が縦）
+  var shape = store.get('shape', 'h') === 'v' ? 'v' : 'h';
+  // 枠（映像の画素で）。横長は幅88%・縦横比 3.2:1（高さは映像の60%まで）
+  function guideRect(vw, vh, shp) {
+    var A = 3.2, w, h;
+    if (shp === 'v') { h = vh * 0.88; w = Math.min(h / A, vw * 0.6); }
+    else { w = vw * 0.88; h = Math.min(w / A, vh * 0.6); }
+    return { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), w: Math.round(w), h: Math.round(h) };
+  }
+  function placeGuide() {
+    var vw = video.videoWidth, vh = video.videoHeight, g = $('guide');
+    if (!vw || !vh) return;
+    var bw = video.clientWidth, bh = video.clientHeight;
+    var k = Math.min(bw / vw, bh / vh), dw = vw * k, dh = vh * k;
+    var ox = (bw - dw) / 2, oy = (bh - dh) / 2;
+    var r = guideRect(vw, vh, shape);
+    g.style.left = (ox + r.x * k) + 'px'; g.style.width = (r.w * k) + 'px';
+    g.style.top = (oy + r.y * k) + 'px'; g.style.height = (r.h * k) + 'px';
+  }
+  function fitViewer() {
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (vw && vh) { $('viewer').style.aspectRatio = vw + ' / ' + vh; $('viewer').style.width = 'min(100%, calc(64vh * ' + (vw / vh).toFixed(4) + '))'; }
+    placeGuide();
+  }
+  video.addEventListener('loadedmetadata', fitViewer);
+  video.addEventListener('resize', fitViewer);
+  window.addEventListener('resize', placeGuide);
+  function setShape(s) {
+    shape = s; store.set('shape', s);
+    $('shapeBtn').textContent = s === 'v' ? '枠を横に' : '枠を縦に';
+    live.rot = { hit: null, tried: 0 };
+    ocrVoter.reset();
+    placeGuide();
+  }
+  $('shapeBtn').addEventListener('click', function () { setShape(shape === 'v' ? 'h' : 'v'); $('hintline').hidden = true; });
+
+  // 映像の一部を canvas に写す。useGuide：枠の中だけ。maxLong：長い辺の上限（小さければ2倍まで拡大）
+  function grabTo(canvas, ctx, useGuide, maxLong, maxUp) {
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh || video.readyState < 2) return null;
+    var r = useGuide ? guideRect(vw, vh, shape) : { x: 0, y: 0, w: vw, h: vh };
+    var k = Math.min(maxUp, maxLong / Math.max(r.w, r.h));
+    canvas.width = Math.max(1, Math.round(r.w * k)); canvas.height = Math.max(1, Math.round(r.h * k));
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, canvas.width, canvas.height);
+    return { w: canvas.width, h: canvas.height };
+  }
+
+  // バーコード（画面の中で軽く。自前の NW-7・BarcodeDetector・ZXing）
+  var barNo = 0;
+  function barTick() {
+    if (!running) return;
+    var g = grabTo(bwork, bctx, running === 'camera', 1000, 1);
+    if (g) {
+      barNo++;
+      var gray = C.rgbaToGray(bctx.getImageData(0, 0, g.w, g.h).data, g.w, g.h);
+      var nums = findBarcodes(bwork, gray, g.w, g.h, barNo % 5 === 0);
+      var now = Date.now();
+      nums.forEach(function (n) { var ok = barVoter.add(n, now); if (ok) judge(ok, 'bar'); });
+      if (bd && !bdBusy) {
+        bdBusy = true;
+        bd.detect(bwork).then(function (rs) {
+          rs.forEach(function (r) {
+            var n = C.numberFromBarcode(r.rawValue);
+            if (n) { var ok = barVoter.add(n, Date.now()); if (ok) judge(ok, 'bar'); }
+          });
+        }).catch(function () {}).then(function () { bdBusy = false; });
+      }
+    }
+    barTimer = setTimeout(barTick, running === 'file' ? 60 : 200);
+  }
+
+  // 下ごしらえの Worker（使えなければ画面の側で同じ計算をする）
+  var prepW = null, prepSeq = 0, prepWait = {};
+  try {
+    prepW = new Worker('denpyo-worker.js');
+    prepW.onmessage = function (e) { var cb = prepWait[e.data.id]; delete prepWait[e.data.id]; if (cb) cb(e.data); };
+    prepW.onerror = function () {
+      prepW = null;
+      Object.keys(prepWait).forEach(function (k) { var cb = prepWait[k]; delete prepWait[k]; cb(null); });
+    };
+  } catch (e) { prepW = null; }
+  function prepare(imgData, rot, color) {
+    var w = imgData.width, h = imgData.height;
+    if (prepW) {
+      return new Promise(function (resolve) {
+        var id = ++prepSeq;
+        prepWait[id] = function (r) { resolve(r && !r.error ? Object.assign(r, { where: 'worker' }) : null); };
+        prepW.postMessage({ id: id, buf: imgData.data.buffer, w: w, h: h, rot: rot, red: true, color: color, bars: false }, [imgData.data.buffer]);
+      });
+    }
+    var t0 = performance.now();
+    var r = C.prepFrame(imgData.data, w, h, { rot: rot, red: true, color: color });
+    return Promise.resolve({ pgm: r.pgm.buffer, w: r.w, h: r.h, dir: r.dir, bars: r.bars, ms: Math.round(performance.now() - t0), where: 'main' });
+  }
+
+  // 数字の文字を読み続ける
+  // 読み方は2通りを使い分ける：まばらな文字（psm 11）＋赤消し／1つの塊（psm 6）＋色をすべて消す（ピンク・紫・青の伝票向け）
+  var RECIPES = [{ psm: '11', color: 'red' }, { psm: '6', color: 'all' }];
+  var live = { rot: { hit: null, tried: 0 }, times: [], log: [], confirms: [], flips: [], first: {}, turn: 0, startedAt: 0 };
+  var lastPgm = null;
+  function ocrRead(u8, psm) {
+    return getOcr().then(function (w) {
+      return w.setParameters({ tessedit_pageseg_mode: psm }).then(function () { return w.recognize(u8); });
+    });
+  }
+  // 同じコマを180度回して（画素を逆順にするだけ）2通りの読み方で読み、検算の合う番号を返す
+  function crossCheck(pg, psm) {
+    var src = new Uint8Array(pg.buf), n = pg.w * pg.h, head = src.length - n;
+    var flip = new Uint8Array(src.length);
+    flip.set(src.subarray(0, head));
+    for (var i = 0; i < n; i++) flip[head + i] = src[src.length - 1 - i];
+    var out = {};
+    var take = function (r) { C.extractNumbers(r.data.text || '', { strict: true }).forEach(function (f) { out[f.number] = 1; }); };
+    return ocrRead(flip, psm).then(take).then(function () { return ocrRead(flip, psm === '11' ? '6' : '11'); }).then(take)
+      .then(function () { return Object.keys(out); }, function () { return Object.keys(out); });
+  }
+  function ocrLoop() {
+    if (!running || !settings.ocr) return;
+    var mine = runId, t0 = performance.now();
+    // 動画ファイルは枠がないので、前のコマの「行の向き」の手がかりで横向き・縦向きを選ぶ
+    var shp = running === 'camera' ? shape : (live.turn >= 2 ? 'v' : 'h');
+    var rot = C.nextRotation(shp, live.rot);
+    var rc = C.nextRecipe(live.rot), recipe = RECIPES[rc];
+    var g = grabTo(work, wctx, running === 'camera', 1300, 2);
+    if (!g) { ocrTimer = setTimeout(ocrLoop, 150); return; }
+    var imgData = wctx.getImageData(0, 0, g.w, g.h);
+    var prepMs = 0, where = '';
+    prepare(imgData, rot, recipe.color).then(function (p) {
+      if (!p || mine !== runId) return null;
+      prepMs = p.ms; where = p.where;
+      live.turn = p.dir.turn ? live.turn + 1 : 0;
+      lastPgm = { buf: p.pgm, w: p.w, h: p.h };
+      return ocrRead(new Uint8Array(p.pgm), recipe.psm);
+    }).then(function (r) {
+      if (!r || mine !== runId) return;
+      var now = Date.now(), ms = Math.round(performance.now() - t0);
+      var found = C.extractNumbers(r.data.text || '', { requireCheck: false, strict: true });
+      var good = found.filter(function (f) { return f.valid || !settings.check; }).map(function (f) { return f.number; });
+      if (good.length) { live.rot.hit = rot; live.rot.recipe = rc; live.rot.tried = 0; } else live.rot.tried++;
+      good.forEach(function (n) { if (!live.first[n] || now - live.first[n] > 15000) live.first[n] = now; });
+      var conf = ocrVoter.add(good, now, rot);
+      var after = Promise.resolve();
+      if (conf.length) {
+        // 一覧にある番号はそのまま確定。一覧にない番号は「なし」と出す前に、同じコマを逆さまにして読み直す
+        // （逆さまの数字が、検算まで合う別の番号に化けることがあるため。実物の控えで起きた）
+        var pg = lastPgm;
+        after = (conf.some(function (n) { return !listIndex[n]; }) ? crossCheck(pg, recipe.psm) : Promise.resolve([])).then(function (opp) {
+          if (mine !== runId) return;
+          var oppIn = opp.filter(function (m) { return listIndex[m]; });
+          var oppRot = (rot + 180) % 360;
+          if (oppIn.length && conf.every(function (n) { return !listIndex[n]; })) {
+            // 逆さまに読むと一覧の番号が出る：向きを取り違えていたとみて、逆の向きで読み直す
+            conf.forEach(function (n) { ocrVoter.forget(n); });
+            live.rot = { hit: oppRot, recipe: rc, tried: 0 };
+            live.flips.push({ t: now, from: rot, to: oppRot, drop: conf.slice(), take: oppIn });
+            ocrVoter.add(oppIn, Date.now(), oppRot);
+            return;
+          }
+          var tnow = Date.now();
+          conf.forEach(function (n) {
+            var sec = ((tnow - live.first[n]) / 1000).toFixed(1);
+            // 一覧にない番号で、逆さまに読んでも別の（一覧にない）番号が出るときは、どちらの向きか決めきれない
+            var rival = !listIndex[n] && opp.filter(function (m) { return m !== n && !listIndex[m]; })[0];
+            var use = n, note = '';
+            if (rival) {
+              // 逆さまにすると数字に見えない 3・4・7 を多く含むほうを正しい向きとみる（同じなら先に読めたほう）
+              use = C.flipScore(rival) > C.flipScore(n) ? rival : n;
+              note = '向き要確認';
+            }
+            live.confirms.push({ n: use, t: tnow, rot: use === n ? rot : oppRot, sec: +sec, note: note || undefined, alt: rival || undefined });
+            judge(use, 'ocr', false, '（映してから約 ' + sec + ' 秒）' + (note ? '　逆さまに読むと ' + C.formatNumber(use === n ? rival : n) + ' にも読めます。番号を見比べてください' : ''), note);
+          });
+        });
+      }
+      live.times.push(ms); if (live.times.length > 30) live.times.shift();
+      live.log.push({ t: now, ms: ms, prep: prepMs, where: where, rot: rot, rc: rc, read: found.map(function (f) { return f.number + (f.valid ? '' : '?'); }), raw: found.length ? found.map(function (f) { return f.raw; }) : undefined });
+      if (live.log.length > 400) live.log.shift();
+      var avg = live.times.reduce(function (a, b) { return a + b; }, 0) / live.times.length;
+      $('perf').hidden = false;
+      $('perf').textContent = '1回 ' + (ms / 1000).toFixed(2) + '秒（平均 ' + (avg / 1000).toFixed(2) + '）・' + rot + '°';
+      setState(good.length ? '番号を読んでいます（同じ番号が2回そろうと確定）' : (found.length ? '番号らしい数字があります。枠の中で止めてください' : '伝票番号を探しています'));
+      // 枠が横長のまま、文字が縦向きらしいコマが続いたら知らせる
+      $('hintline').hidden = !(running === 'camera' && shape === 'h' && live.turn >= 4 && !good.length);
+      if (!$('hintline').hidden) $('hintline').textContent = '文字が縦向きのようです。紙を回すか「枠を縦に」を押してください';
+      return after;
+    }).catch(function (err) {
+      setState(err && err.message || String(err));
+      settings.ocr = false; $('optOcr').checked = false;
+    }).then(function () {
+      if (mine === runId && running) ocrTimer = setTimeout(ocrLoop, 20);
+    });
+  }
+
+  function startLoops() {
+    barVoter.reset(); ocrVoter.reset();
+    live.startedAt = Date.now(); live.turn = 0;
+    barTick();
+    if (settings.ocr) getOcr().then(function () { ocrLoop(); }, function (err) { setState(err.message); });
+  }
+
+  function stopAll() {
+    running = null; runId++;
+    clearTimeout(barTimer); clearTimeout(ocrTimer);
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.pause();
+    if (video.src) { URL.revokeObjectURL(video.src); video.removeAttribute('src'); }
+    video.srcObject = null;
+    $('viewer').classList.remove('running');
+    $('guide').hidden = true; $('torchBtn').hidden = true; $('shapeBtn').hidden = true; $('hintline').hidden = true;
+    $('camBtn').textContent = 'カメラを起動';
+    barVoter.reset(); ocrVoter.reset();
+  }
+
+  // 音はボタンを押した時に鳴らせる状態にしておく（スマホは押した時でないと鳴らせない）
+  function unlockSound() {
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+  }
+
+  $('camBtn').addEventListener('click', function () {
+    unlockSound();
+    if (running === 'camera') { stopAll(); setState('止めました'); return; }
+    stopAll();
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setState('この開き方ではカメラが使えません。https のアドレスで開いてください（下の「撮影して読む」は使えます）');
+      return;
+    }
+    setState('カメラを起動しています…');
+    if (settings.ocr) getOcr().catch(function () {}); // 文字認識の部品を先に読み始める
+    navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    }).then(function (s) {
+      stream = s; video.srcObject = s;
+      var track = s.getVideoTracks()[0];
+      try { track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
+      var caps = {};
+      try { caps = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
+      if (caps.torch) $('torchBtn').hidden = false;
+      return video.play();
+    }).then(function () {
+      running = 'camera';
+      $('empty').hidden = true; $('guide').hidden = false; $('shapeBtn').hidden = false; setShape(shape); $('viewer').classList.add('running');
+      $('camBtn').textContent = 'カメラを止める';
+      setState(settings.ocr ? '文字認識の準備をしています…（初回は部品の読み込みに少しかかります）' : 'バーコードを探しています');
+      startLoops();
+    }).catch(function (err) {
+      stopAll();
+      setState(err && err.name === 'NotAllowedError' ? 'カメラの使用が許可されませんでした。ブラウザの設定でカメラを許可してください' : 'カメラを起動できませんでした（' + (err && err.name || err) + '）。下の「撮影して読む」は使えます');
+    });
+  });
+
+  var torchOn = false;
+  $('torchBtn').addEventListener('click', function () {
+    if (!stream) return;
+    torchOn = !torchOn;
+    stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function () { toast('ライトを切り替えられませんでした'); });
+  });
+
+  // 予備：撮った動画を読む
+  $('videoFile').addEventListener('change', function (e) {
+    var f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    unlockSound();
+    stopAll();
+    video.src = URL.createObjectURL(f);
+    video.muted = true;
+    $('empty').hidden = true;
+    setState('動画を読んでいます…');
+    video.onended = function () { stopAll(); setState('動画の最後まで読みました'); };
+    video.play().then(function () {
+      running = 'file'; $('viewer').classList.add('running');
+      startLoops();
+    }).catch(function (err) { setState('この動画は再生できませんでした（' + (err && err.name || err) + '）'); });
+  });
+
+  // 予備：写真（撮影・何枚でも）
+  var lastPhoto = null; // 試験用：最後に読んだ写真の結果
+  var photoRun = [];    // 試験用：まとめて選んだ写真ごとの結果
+  function loadImage(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('画像を開けませんでした')); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  function onPhotos(e) {
+    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = '';
+    if (!files.length) return;
+    unlockSound();
+    stopAll();
+    lastPhoto = null; photoRun = [];
+    var p = Promise.resolve();
+    files.forEach(function (f, k) {
+      p = p.then(function () {
+        if (files.length > 1) toast((k + 1) + ' / ' + files.length + ' 枚目を読んでいます');
+        return readSlipPhoto(f, files.length > 1 ? (k + 1) + '/' + files.length + ' 枚目：' : '');
+      }).then(function (r) { photoRun.push(Object.assign({ file: f.name }, r || {})); });
+    });
+    p.then(function () {
+      if (files.length > 1) setState(files.length + ' 枚を読みました。結果は「履歴」にあります（読めなかった写真は ' + photoRun.filter(function (x) { return !x.found || !x.found.length; }).length + ' 枚）');
+    });
+  }
+  $('imageFile').addEventListener('change', onPhotos);
+  $('shootFile').addEventListener('change', onPhotos);
+
+  // 写真1枚を読む（バーコード → 数字の文字）。戻り値：lastPhoto と同じ形
+  function readSlipPhoto(f, head) {
+    head = head || '';
+    lastPhoto = null;
+    setState(head + '写真を読んでいます…');
+    return loadImage(f).then(function (img) {
+      var k = Math.min(1, 1800 / img.naturalWidth);
+      work.width = Math.round(img.naturalWidth * k); work.height = Math.round(img.naturalHeight * k);
+      wctx.drawImage(img, 0, 0, work.width, work.height);
+      // 見本として表示
+      video.poster = work.toDataURL('image/jpeg', 0.7); $('empty').hidden = true;
+      var id = wctx.getImageData(0, 0, work.width, work.height);
+      var gray = C.rgbaToGray(id.data, work.width, work.height);
+      return getZx().catch(function () {}).then(function () {
+        var nums = findBarcodes(work, gray, work.width, work.height, true);
+        if (nums.length) { lastPhoto = { found: nums, ms: 0, bar: true }; nums.forEach(function (n) { judge(n, 'bar', true); }); setState(head + 'バーコードで読みました'); return lastPhoto; }
+        if (!settings.ocr) { setState(head + 'バーコードが見つかりませんでした'); lastPhoto = { found: [], ms: 0 }; return lastPhoto; }
+        setState(head + '数字の文字を読んでいます…');
+        return ocrPhoto(img, 'slip', function (rot) {
+          setState(head + '数字の文字を読んでいます…' + (rot ? '（写真を ' + rot + '度 回して）' : ''));
+        }).then(function (r) {
+          var found = r.cands.filter(function (x) { return x.valid || !settings.check; });
+          lastPhoto = { found: found.map(function (x) { return x.number; }), ms: r.ms, rotation: r.rotation, skew: r.skew, texts: r.texts, log: r.log };
+          if (!found.length) {
+            var q = r.cands.filter(function (x) { return !x.valid; })[0];
+            if (q) {
+              lastPhoto.pending = r.cands.filter(function (x) { return !x.valid; }).map(function (x) { return x.number; });
+              $('manualIn').value = C.formatNumber(q.number);
+              setState(head + '要確認：' + C.formatNumber(q.number) + ' と読めましたが、最後の1桁の検算が合いません。写真と見比べて下の欄を直し、「照合」を押してください');
+              return lastPhoto;
+            }
+            setState(head + '伝票番号が見つかりませんでした。番号の近くを大きく撮り直してください'); return lastPhoto;
+          }
+          found.forEach(function (x) { judge(x.number, 'ocr', true); });
+          setState(head + '数字の文字で読みました' + (r.rotation ? '（' + r.rotation + '度 回っていました）' : ''));
+          return lastPhoto;
+        });
+      });
+    }).catch(function (err) { setState(head + err.message); lastPhoto = { found: [], ms: 0, error: err.message }; return lastPhoto; });
+  }
+
+  // ---------- 写真から一覧 ----------
+  // reviewData：[{ n: '12桁（直し途中は12桁でないことも）', near: '1桁ちがいの検算OKの番号' }]
+  var reviewData = [];
+  var showDup = false; // 畳んだ読み違いを見せるか
+  var reviewPhotos = 0, lastListRun = null;
+  $('listPhoto').addEventListener('change', function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = '';
+    readListPhotos(files, false);
+  });
+  $('revMore').addEventListener('change', function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = '';
+    readListPhotos(files, true);
+  });
+  // 一覧の写真（何枚でも）を読み、検算の合う番号と要確認の番号にまとめる。append：確認中の番号に足す
+  function readListPhotos(files, append) {
+    if (!files.length) return;
+    if (!append) { reviewData = []; reviewPhotos = 0; }
+    var prog = $('ocrProg'); prog.hidden = false; prog.firstElementChild.style.width = '3%';
+    var t0 = performance.now();
+    var per = [];
+    toast('写真 ' + files.length + ' 枚の数字を読んでいます。1枚に数十秒かかることがあります');
+    var p = getOcr(function (m) {
+      if (m.status && /load/.test(m.status)) prog.firstElementChild.style.width = Math.round(3 + m.progress * 7) + '%';
+    });
+    files.forEach(function (f, k) {
+      p = p.then(function () { return loadImage(f); }).then(function (img) {
+        return ocrPhoto(img, 'list', function (rot, x) {
+          $('reviewNote').textContent = '';
+          toast((k + 1) + ' / ' + files.length + ' 枚目を読んでいます' + (rot === -1 ? '（細かく読み直し ' + x + '/10）' : rot ? '（' + rot + '度 回して）' : ''));
+        });
+      }).then(function (r) {
+        per.push({ file: f.name, rotation: r.rotation, skew: r.skew, ms: r.ms, cands: r.cands, texts: r.texts || [] });
+        prog.firstElementChild.style.width = Math.round(10 + (k + 1) / files.length * 90) + '%';
+      });
+    });
+    p.then(function () {
+      prog.hidden = true;
+      // 前に読んだ分（画面に残っている確認中の番号）にも足す
+      // 読み方ごと（写真・帯ごと）の結果を1つにまとめる。hits＝何回の読み方で出たか
+      var prevHits = {};
+      reviewData.forEach(function (x) { if (x.n) prevHits[x.n] = x.hits || 2; });
+      var lists = [];
+      per.forEach(function (x) { x.texts.forEach(function (t) { lists.push(C.extractNumbers(t, { requireCheck: false })); }); });
+      lists.unshift(Object.keys(prevHits).map(function (n) { return { number: n }; }));
+      var merged = C.mergeCandidates(lists);
+      // 検算が合わず、検算OKの番号と1桁だけちがうもの（dup）は、その番号の読み違いとみて畳んでおく
+      reviewData = merged.map(function (x) { return { n: x.number, near: x.near, dup: !x.valid && !!x.near, hits: x.hits - (prevHits[x.number] ? 1 : 0) + (prevHits[x.number] || 0) }; });
+      showDup = false;
+      reviewPhotos += files.length;
+      lastListRun = { ms: Math.round(performance.now() - t0), photos: per.map(function (x) { return { file: x.file, rotation: x.rotation, skew: x.skew, ms: x.ms, found: x.cands.length }; }) };
+      openReview();
+    }).catch(function (err) { prog.hidden = true; toast(err.message); });
+  }
+  function openReview() {
+    $('review').hidden = false;
+    renderReview();
+    $('review').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function rowState(x) {
+    var d = String(x.n || '').replace(/\D/g, '');
+    if (d.length !== 12) return { good: false, why: '12桁でない' };
+    if (!C.checkDigitOk(d)) return { good: false, why: '要確認：検算が合わない' };
+    // 検算は合うが、何通りかの読み方のうち1回しか出なかった番号（読み違いがたまたま検算に合うことがある）
+    if (x.hits === 1) return { good: true, once: true, why: '要確認：1回だけ読めた' };
+    return { good: true, why: '検算OK' };
+  }
+  function renderReview() {
+    var box = $('reviewRows'); box.innerHTML = '';
+    // 要確認を上にまとめて目立たせる
+    var idx = reviewData.map(function (x, i) { return i; });
+    var rank = function (st) { return st.good ? (st.once ? 1 : 2) : 0; };
+    idx.sort(function (a, b) { return rank(rowState(reviewData[a])) - rank(rowState(reviewData[b])) || a - b; });
+    var bad = 0, once = 0;
+    var dups = 0;
+    idx = idx.filter(function (i) {
+      var x = reviewData[i];
+      var hide = x.dup && rowState(x).why.indexOf('検算が合わない') >= 0 && reviewData.some(function (y) { return y.n === x.near; });
+      if (hide) dups++;
+      return !hide || showDup;
+    });
+    idx.forEach(function (i) {
+      var x = reviewData[i], st = rowState(x);
+      if (!st.good) bad++;
+      if (st.once) once++;
+      var row = document.createElement('div');
+      row.className = 'row ' + (st.good ? (st.once ? 'good once' : 'good') : 'bad');
+      row.innerHTML = '<input inputmode="numeric" aria-label="伝票番号"><span class="why"></span>' +
+        (st.once ? '<button class="btn small ok" type="button">確かめた</button>' : '') + '<button class="btn small rm" type="button">外す</button>';
+      var inp = row.querySelector('input');
+      var d = String(x.n || '').replace(/\D/g, '');
+      inp.value = d.length === 12 ? C.formatNumber(d) : (x.n || '');
+      row.querySelector('.why').textContent = st.why;
+      if (!st.good && x.near && d.length === 12 && reviewData.some(function (y) { return y.n === x.near; })) {
+        var hint = document.createElement('div'); hint.className = 'hint';
+        hint.textContent = C.formatNumber(x.near) + '（検算OK・一覧にあり）と1桁ちがい。同じ番号の読み違いなら「外す」';
+        row.appendChild(hint);
+      }
+      if (st.once) {
+        // 2桁以内しかちがわない、検算OKの番号があれば知らせる（読み違いの見分けに）
+        var sim = reviewData.filter(function (y) { return y !== x && y.n && y.n.length === 12 && C.checkDigitOk(y.n) && C.digitDistance(y.n, d) <= 2; })[0];
+        var h2 = document.createElement('div'); h2.className = 'hint';
+        h2.textContent = '検算は合いますが、読めたのは1回だけです。写真と見比べて合っていれば「確かめた」' + (sim ? '。よく似た ' + C.formatNumber(sim.n) + ' があります（読み違いかもしれません）' : '');
+        row.appendChild(h2);
+        row.querySelector('.ok').addEventListener('click', function () { reviewData[i].hits = 2; renderReview(); });
+      }
+      inp.addEventListener('change', function () {
+        var nv = C.normalizeText(inp.value).replace(/\D/g, '');
+        // 直した結果がほかの行と同じ番号なら、1件にまとめる
+        if (nv && reviewData.some(function (y, j) { return j !== i && y.n === nv; })) { reviewData.splice(i, 1); toast('同じ番号がすでにあるので1件にまとめました'); }
+        else reviewData[i] = { n: nv, near: null, hits: 2 }; // 手で直した番号は確かめ済み
+        renderReview();
+      });
+      row.querySelector('.rm').addEventListener('click', function () { reviewData.splice(i, 1); renderReview(); });
+      box.appendChild(row);
+    });
+    if (dups) {
+      var fold = document.createElement('button'); fold.type = 'button'; fold.className = 'btn small fold';
+      fold.textContent = showDup ? '読み違いとみられる ' + dups + ' 件を畳む' : '読み違いとみられる ' + dups + ' 件を畳んでいます（検算OKの番号と1桁ちがい）。見る';
+      fold.addEventListener('click', function () { showDup = !showDup; renderReview(); });
+      box.appendChild(fold);
+    }
+    var good = reviewData.length - bad - once - (showDup ? 0 : dups);
+    $('reviewCounts').innerHTML = reviewData.length
+      ? '<span>検算OK <b>' + good + '</b></span><span class="q">要確認 <b>' + bad + '</b></span><span class="q1">1回だけ <b>' + once + '</b></span><span>写真 <b>' + reviewPhotos + '</b> 枚</span>'
+      : '';
+    $('reviewNote').textContent = reviewData.length
+      ? (bad ? '赤い「要確認」の ' + bad + ' 件は、最後の1桁の検算が合いません。写真と見比べて直すか、外してください。' : '') +
+        (once ? '黄色の ' + once + ' 件は検算は合いますが1回しか読めませんでした。写真と見比べてください（そのままでも一覧に入ります）。' : '') +
+        '足りない番号は「行を足す」で入れるか、別の写真を「写真をもう1枚足す」で読み込んでください（同じ番号は1件にまとめます）。'
+      : '番号が見つかりませんでした。表をまっすぐ、明るい所で撮り直すか、「行を足す」で入れてください。';
+  }
+  function reviewNums() { return reviewData.map(function (x) { return String(x.n || '').replace(/\D/g, ''); }); }
+  // 検算の合う番号だけを cb に渡す。合わない番号があれば、外して進めてよいか画面の中で確かめる
+  function reviewGood(cb) {
+    var all = reviewNums();
+    var bad = all.filter(function (n) { return !C.checkDigitOk(n); }).length;
+    var good = all.filter(function (n) { return C.checkDigitOk(n); });
+    if (!bad) return cb(good);
+    ask('検算が合わない番号が ' + bad + ' 件あります（畳んだ読み違いを含む）。それを外して進めますか', '外して進める', function () { cb(good); });
+  }
+  $('revAdd').addEventListener('click', function () {
+    reviewData.push({ n: '', near: null, hits: 2 }); renderReview();
+    var ins = Array.prototype.filter.call($('reviewRows').querySelectorAll('input'), function (x) { return !x.value; });
+    if (ins.length) ins[ins.length - 1].focus();
+  });
+  $('revUse').addEventListener('click', function () { reviewGood(function (g) { setList(g, '写真から一覧を作りました'); $('review').hidden = true; }); });
+  $('revAppend').addEventListener('click', function () { reviewGood(function (g) { setList(list.concat(g), '一覧に足しました'); $('review').hidden = true; }); });
+  $('revSave').addEventListener('click', function () { reviewGood(function (g) { saveXlsx('写真から一覧_' + stamp() + '.xlsx', listAoa(g), '一覧'); }); });
+  $('revCancel').addEventListener('click', function () { $('review').hidden = true; reviewData = []; reviewPhotos = 0; });
+
+  // 試験用の入口（画面には出さない）
+  window.__denpyo = {
+    get list() { return list; }, get history() { return history; },
+    libs: function () { return { zxing: !!window.ZXing, tesseract: !!window.Tesseract, xlsx: !!window.XLSX, barcodeDetector: !!bd }; },
+    get review() { return reviewNums(); },
+    get reviewInfo() { return reviewData.map(function (x) { var d = String(x.n || '').replace(/\D/g, ''); return { n: d, valid: C.checkDigitOk(d), near: x.near || null, hits: x.hits || 0, dup: !!x.dup }; }); },
+    get lastPhoto() { return lastPhoto; },
+    get lastListRun() { return lastListRun; },
+    get live() { return { log: live.log, confirms: live.confirms, flips: live.flips, startedAt: live.startedAt, shape: shape, worker: !!prepW }; },
+    get lastCopy() { return lastCopy; },
+    get photoRun() { return photoRun; },
+    ocrPhoto: function (img, mode) { return ocrPhoto(img, mode); }
+  };
+})();
+</script>
+</body>
+</html>

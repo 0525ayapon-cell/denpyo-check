@@ -1,0 +1,684 @@
+/*
+ * 伝票チェック：番号の取り出し・チェックデジット・多数決・NW-7(Codabar)読み取り
+ * ブラウザ（window.DenpyoCore）と node（module.exports）の両方で使う。
+ * 通信はしない。画像の画素や文字列を受け取って計算するだけ。
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.DenpyoCore = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ---------- 文字のそろえ ----------
+  // 全角数字→半角、いろいろな横棒→'-'
+  var DASHES = /[-－ー‐−–—―﹣➖_~〜]/g;
+  function normalizeText(s) {
+    return String(s == null ? '' : s)
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(DASHES, '-')
+      .replace(/[ \t　]+/g, ' ');
+  }
+
+  // ---------- チェックデジット ----------
+  // 先頭11桁を7で割った余り＝12桁目（ヤマト運輸の送り状番号の方式として公開情報で広く知られているもの）
+  function checkDigitOk(n12) {
+    if (!/^\d{12}$/.test(n12)) return false;
+    var head = parseInt(n12.slice(0, 11), 10);
+    return head % 7 === parseInt(n12[11], 10);
+  }
+  function makeCheckDigit(n11) {
+    return String(parseInt(n11, 10) % 7);
+  }
+
+  // 表示用 0000-0000-0000
+  function formatNumber(n12) {
+    return n12.slice(0, 4) + '-' + n12.slice(4, 8) + '-' + n12.slice(8, 12);
+  }
+
+  // ---------- 文から12桁を拾う ----------
+  // 行ごとに次の形を拾う：
+  //   ・0000-0000-0000（4-4-4。前の列の数字がくっついて「10010000-0000-0000」となっても後ろの4桁を使う）
+  //   ・0000 0000 0000（文字認識でハイフンが空白になったとき。検算が合うものだけ）
+  //   ・12桁続き（13桁以上の一部は拾わない）
+  // 電話番号（03-1234-5678、0120-11-2233 など）・郵便番号（100-0001）は 4-4-4 でないので拾わない。
+  // opts.strict：4-4-4 の前後に数字がくっついたものは拾わない（伝票1枚用。一覧の行は受付日・サイズがくっつくので使わない）。
+  // opts.requireCheck（既定 true）：チェックデジットが合わないものを捨てる。
+  //   false のときは捨てずに valid:false を付けて返す（写真から一覧で「要確認」にするため）。
+  // 戻り値：[{ number, raw, valid, line }]（同じ番号は1つ。line は何行目か）
+  function extractNumbers(text, opts) {
+    opts = opts || {};
+    var requireCheck = opts.requireCheck !== false;
+    var strict = !!opts.strict;
+    var lines = normalizeText(text).split(/\r?\n/);
+    var found = [];
+    var at = {};
+    function push(raw, digits, li, strong) {
+      if (/^0{9}/.test(digits) || digits.replace(/[^0]/g, '').length >= 10) return false; // 0 ばかり（電話番号の伏せ字「00-0000-0000」の読み違いなど）は番号にしない
+      var valid = checkDigitOk(digits);
+      if (requireCheck && !valid) return false;
+      if (!valid && !strong) return false; // 空白区切りの検算違いは、ただの数字の並びのことが多いので拾わない
+      if (at[digits] != null) return true;
+      at[digits] = found.length;
+      found.push({ number: digits, raw: raw.trim(), valid: valid, line: li });
+      return true;
+    }
+    lines.forEach(function (t, li) {
+      var m, used = [];
+      // 4-4-4（区切りの前後の空白は許す）。前後の数字の塊が4桁より長ければ、番号側の4桁だけ使う
+      // 区切りは「-」1つ（前後の空白1つまで）か、文字認識で増えた「- -」「--」も許す
+      var reHy = /(\d+) ?-[ -]{0,2}(\d+) ?-[ -]{0,2}(\d+)/g;
+      while ((m = reHy.exec(t))) {
+        var a = m[1], b = m[2], c = m[3];
+        if (a.length < 4 || b.length !== 4 || c.length < 4) {
+          // 「03-1234-5678」などは 4-4-4 ではない。2つ目の区切りから探し直す
+          reHy.lastIndex = m.index + m[1].length + 1;
+          continue;
+        }
+        // 長すぎる塊は番号にしない。前は12桁まで（受付日＋赤いチェックが「1」に化けたもの「110071234-…」も読む）、
+        // 後ろは10桁まで（サイズ「100」「140」と個数がくっついた「…-1234100」「…-915614010」も読む）
+        if (a.length > 12 || c.length > 10) continue;
+        // strict（伝票1枚を読むとき）：前後の塊がちょうど4桁のものだけ（別の数字とくっついた読み違いを番号にしない）
+        if (strict && (a.length !== 4 || c.length !== 4)) continue;
+        push(m[0], a.slice(-4) + b + c.slice(0, 4), li, true);
+        used.push([m.index, m.index + m[0].length]);
+      }
+      // 4-4-4 の組の中に空白が入ったもの（文字認識で「1234-56 78-9012」）。空白を除いて各組がちょうど4桁で、検算が合うときだけ
+      var reSp = /(\d[\d ]{2,5}\d) ?- ?(\d[\d ]{2,5}\d) ?- ?(\d[\d ]{2,5}\d)/g;
+      while ((m = reSp.exec(t))) {
+        if (inside(used, m.index) || !/ /.test(m[1] + m[2] + m[3])) { reSp.lastIndex = m.index + 1; continue; }
+        var g1 = m[1].replace(/ /g, ''), g2 = m[2].replace(/ /g, ''), g3 = m[3].replace(/ /g, '');
+        if (g1.length === 4 && g2.length === 4 && g3.length === 4 && t[m.index - 1] !== '-' && !/\d/.test(t[m.index - 1] || '')) {
+          if (push(m[0], g1 + g2 + g3, li, false)) used.push([m.index, m.index + m[0].length]);
+        } else reSp.lastIndex = m.index + 1;
+      }
+      // 0000 0000 0000（ハイフンが消えたとき）。並んだ4桁の組を3つずつ見て、検算が合うものを拾う
+      var toks = [], reT = /\d+/g;
+      while ((m = reT.exec(t))) toks.push({ s: m[0], i: m.index, e: m.index + m[0].length });
+      // 空白1つでつながった4桁の組の並び（例：1001 0000 1111 2222）は、最後の3組を番号とみる（前は受付日など）
+      var k = 0;
+      while (k < toks.length) {
+        var e = k;
+        while (toks[e].s.length === 4 && e + 1 < toks.length && toks[e + 1].s.length === 4 && t.slice(toks[e].e, toks[e + 1].i) === ' ') e++;
+        if (toks[k].s.length === 4 && e - k >= 2) {
+          var x = toks[e - 2], y = toks[e - 1], z = toks[e];
+          if (!inside(used, x.i) && !inside(used, z.e - 1) && t[x.i - 1] !== '-' && t[z.e] !== '-') {
+            push(t.slice(x.i, z.e), x.s + y.s + z.s, li, false);
+          }
+        }
+        k = e + 1;
+      }
+      // 12桁続き
+      var re12 = /(?<!\d)(\d{12})(?!\d)/g;
+      while ((m = re12.exec(t))) push(m[0], m[1], li, true);
+      // 12桁＋「*」（未収計算書の「12桁*」）の「*」が文字認識で「4」になったもの：
+      // 13桁続きで最後が4、先頭12桁の検算が合うときだけ拾う（お客様コード 0312345670-000 のハイフン抜けなどは拾わない）
+      var re13 = /(?<!\d)(\d{12})4(?!\d)/g;
+      while ((m = re13.exec(t))) if (checkDigitOk(m[1])) push(m[0], m[1], li, true);
+    });
+    return found;
+  }
+  function inside(ranges, p) {
+    for (var i = 0; i < ranges.length; i++) if (p >= ranges[i][0] && p < ranges[i][1]) return true;
+    return false;
+  }
+
+  // 2つの12桁が何桁ちがうか
+  function digitDistance(a, b) {
+    var d = 0;
+    for (var i = 0; i < 12; i++) if (a[i] !== b[i]) d++;
+    return d;
+  }
+
+  // いくつかの読み取り結果（写真・読み方ごと）を1つにまとめる
+  // lists：[[{number, valid}], ...]
+  // 戻り値：[{ number, valid, hits, near }]
+  //   hits：何回の読み取りで出たか。near：検算が合わないとき、1桁ちがいの検算OKの番号（読み違いの候補）
+  function mergeCandidates(lists) {
+    var map = Object.create(null), order = [];
+    lists.forEach(function (arr) {
+      var once = {};
+      (arr || []).forEach(function (c) {
+        var n = c.number;
+        if (!map[n]) { map[n] = { number: n, valid: checkDigitOk(n), hits: 0, near: null }; order.push(n); }
+        if (!once[n]) { map[n].hits++; once[n] = 1; }
+      });
+    });
+    var goods = order.filter(function (n) { return map[n].valid; });
+    order.forEach(function (n) {
+      if (map[n].valid) return;
+      for (var i = 0; i < goods.length; i++) if (digitDistance(n, goods[i]) === 1) { map[n].near = goods[i]; break; }
+    });
+    return order.map(function (n) { return map[n]; });
+  }
+
+  // ---------- 写真の前処理（画素の計算だけ。node でも試せる） ----------
+  // 赤い書き込み（チェック・下線）を消す。RGBA をその場で書き換え、消した画素数を返す。
+  // 赤っぽい画素は「赤の明るさ」に置き換える：赤いペンは赤の成分では紙と同じくらい明るく、
+  // 黒い印刷は赤の成分でも暗いので、赤い線が数字に重なっても数字は残る。
+  // 黒・灰色・青の印刷はそのまま（赤は R が G・B よりはっきり大きい）。
+  function removeRed(data, opts) {
+    opts = opts || {};
+    var dRG = opts.dRG == null ? 18 : opts.dRG, dRB = opts.dRB == null ? 8 : opts.dRB;
+    var n = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      var r = data[i], g = data[i + 1], b = data[i + 2];
+      if (r - g > dRG && r - b > dRB && r > 90) {
+        var v = Math.min(255, r + 5);
+        data[i] = data[i + 1] = data[i + 2] = v; n++;
+      }
+    }
+    return n;
+  }
+
+  // 色のついた印刷（赤・ピンク・紫・青の枠や地）をまとめて消す。伝票番号は黒で印刷されている前提。
+  // 色の濃い画素（いちばん明るい成分といちばん暗い成分の差が大きい）を、いちばん明るい成分の明るさに置き換える。
+  // 黒・灰色（3つの成分がほぼ同じ）はそのまま。
+  function removeColor(data, opts) {
+    opts = opts || {};
+    var chroma = opts.chroma == null ? 45 : opts.chroma;
+    var n = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      var r = data[i], g = data[i + 1], b = data[i + 2];
+      var mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      var mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      if (mx - mn > chroma && mx > 90) {
+        var v = Math.min(255, mx + 5);
+        data[i] = data[i + 1] = data[i + 2] = v; n++;
+      }
+    }
+    return n;
+  }
+
+  // 白黒にしたときの濃い画素（明るさの平均より十分暗い所）
+  function darkMask(gray, w, h) {
+    var s = 0, i;
+    for (i = 0; i < gray.length; i++) s += gray[i];
+    var th = s / gray.length * 0.72;
+    var m = new Uint8Array(w * h);
+    for (i = 0; i < gray.length; i++) m[i] = gray[i] < th ? 1 : 0;
+    return m;
+  }
+  function variance(a) {
+    var s = 0, s2 = 0;
+    for (var i = 0; i < a.length; i++) { s += a[i]; s2 += a[i] * a[i]; }
+    var m = s / a.length;
+    return s2 / a.length - m * m;
+  }
+  // 行の並びが横か縦か：横書きの文字が横に並んでいれば行ごとの濃さの差が大きい
+  // 戻り値：{ horizontal: 行方向の強さ, vertical: 列方向の強さ, turn: 90度回す必要がありそうか }
+  function lineDirection(gray, w, h) {
+    var m = darkMask(gray, w, h);
+    var rows = new Float64Array(h), cols = new Float64Array(w);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (m[y * w + x]) { rows[y]++; cols[x]++; }
+    for (y = 0; y < h; y++) rows[y] /= w;
+    for (var x2 = 0; x2 < w; x2++) cols[x2] /= h;
+    // 隣どうしの差（行の切れ目のはっきりさ）で比べる
+    var dr = diffEnergy(rows), dc = diffEnergy(cols);
+    return { horizontal: dr, vertical: dc, turn: dc > dr * 1.15 };
+  }
+  function diffEnergy(p) {
+    var e = 0;
+    for (var i = 1; i < p.length; i++) { var d = p[i] - p[i - 1]; e += d * d; }
+    return e / Math.max(1, p.length - 1);
+  }
+
+  // 小さな傾き（度）を探す：その角度で横に投影したとき、行の切れ目がいちばんはっきりする角度
+  // 横書きの文字が水平に近い（±maxDeg）ことが前提。
+  // 戻り値：文字の行の傾き（度。画面の座標で時計回りが正）。まっすぐにするにはこの角度だけ反時計回りに回す。
+  function estimateSkew(gray, w, h, opts) {
+    opts = opts || {};
+    var maxDeg = opts.maxDeg || 12, step = opts.step || 0.5;
+    var m = darkMask(gray, w, h);
+    var pts = [];
+    var stride = Math.max(1, Math.floor(Math.sqrt(w * h / 60000)));
+    // 写真の真ん中（既定 70%）だけを見る：紙の外の机・影（暗い所）を文字と間違えないため
+    var cf = opts.center == null ? 0.7 : opts.center;
+    var x0 = Math.floor(w * (1 - cf) / 2), x1 = w - x0, y0 = Math.floor(h * (1 - cf) / 2), y1 = h - y0;
+    if (cf < 1) {
+      var sub = new Float64Array((x1 - x0) * (y1 - y0)), si = 0;
+      for (var yy0 = y0; yy0 < y1; yy0++) for (var xx0 = x0; xx0 < x1; xx0++) sub[si++] = gray[yy0 * w + xx0];
+      m = darkMask(sub, x1 - x0, y1 - y0);
+      // 四角で切ると、切り口がどの角度でも 0 度の行の切れ目に見えてしまうので、円の中だけを使う
+      var R2 = Math.pow(Math.min(x1 - x0, y1 - y0) / 2, 2), mx = w / 2, my = h / 2;
+      for (var y = y0; y < y1; y += stride) for (var x = x0; x < x1; x += stride) {
+        if ((x - mx) * (x - mx) + (y - my) * (y - my) > R2) continue;
+        if (m[(y - y0) * (x1 - x0) + (x - x0)]) pts.push(x, y);
+      }
+    } else {
+      for (y = 0; y < h; y += stride) for (x = 0; x < w; x += stride) if (m[y * w + x]) pts.push(x, y);
+    }
+    if (pts.length < 40) return 0;
+    var best = 0, bestE = -1;
+    var cx = w / 2, cy = h / 2;
+    // 間引き（stride）と同じ幅の箱に入れる（1画素の箱だと、0度のときだけ間引きの縞が「行の切れ目」に見えてしまう）
+    var nb = Math.ceil(Math.sqrt(w * w + h * h) / stride) + 2;
+    for (var a = -maxDeg; a <= maxDeg + 1e-9; a += step) {
+      var r = a * Math.PI / 180, sn = Math.sin(r), cs = Math.cos(r);
+      var bins = new Float64Array(nb);
+      for (var i = 0; i < pts.length; i += 2) {
+        // 画像を -a 度回したときの y（= 点を a 度の線に沿って投影）
+        var yy = (-(pts[i] - cx) * sn + (pts[i + 1] - cy) * cs) / stride + nb / 2;
+        var bi = yy | 0;
+        if (bi >= 0 && bi < nb) bins[bi]++;
+      }
+      var e = diffEnergy(bins);
+      if (e > bestE + 1e-9) { bestE = e; best = a; }
+    }
+    return Math.abs(best) < step / 2 ? 0 : best;
+  }
+
+  // バーコードの中身（例 "A000012345675A"）から12桁を取り出す
+  function numberFromBarcode(text) {
+    var digits = String(text || '').replace(/\D/g, '');
+    if (digits.length === 12 && checkDigitOk(digits)) return digits;
+    var list = extractNumbers(text);
+    return list.length ? list[0].number : null;
+  }
+
+  // 表のセルの値から番号を取り出す（数値で入っていて先頭の0が消えたものも戻す）
+  function numbersFromCell(v) {
+    if (v == null) return [];
+    if (typeof v === 'number') {
+      if (!isFinite(v) || v < 0 || Math.floor(v) !== v) return [];
+      var s = String(v);
+      if (s.length > 12 || s.length < 7) return []; // 短い数（個数など）は番号にしない
+      if (s.length < 12) s = ('000000000000' + s).slice(-12);
+      return checkDigitOk(s) ? [s] : [];
+    }
+    return extractNumbers(String(v)).map(function (x) { return x.number; });
+  }
+
+  // ---------- 多数決 ----------
+  // 同じ番号が need 回（windowMs の間に）出たら確定。
+  function Voter(opts) {
+    opts = opts || {};
+    this.windowMs = opts.windowMs || 3000;
+    this.need = opts.need || 2;
+    this.reads = [];
+  }
+  Voter.prototype.add = function (number, now) {
+    now = now == null ? Date.now() : now;
+    var w = this.windowMs;
+    this.reads = this.reads.filter(function (r) { return now - r.t <= w; });
+    this.reads.push({ n: number, t: now });
+    var counts = {};
+    this.reads.forEach(function (r) { counts[r.n] = (counts[r.n] || 0) + 1; });
+    var best = null, bestC = 0, tie = false;
+    Object.keys(counts).forEach(function (k) {
+      if (counts[k] > bestC) { best = k; bestC = counts[k]; tie = false; }
+      else if (counts[k] === bestC) tie = true;
+    });
+    if (best && bestC >= this.need && !tie && best === number) {
+      // 確定したら、その番号の記録は消して次に備える
+      this.reads = this.reads.filter(function (r) { return r.n !== best; });
+      return best;
+    }
+    return null;
+  };
+  Voter.prototype.reset = function () { this.reads = []; };
+
+  // コマごとの多数決（カメラで映しながら読むとき用）
+  // 1コマで読めた番号の集まりを add する。windowMs の間の need コマ以上で同じ番号が出たら確定。
+  // 1枚に番号が何件もある紙（計算書など）でも、番号ごとに数えるので互いにじゃましない。
+  // ただし、よく似た番号（2桁以内のちがい）が同じくらい出ているときは、読み違いの取り合いとみて確定しない。
+  // 確定した番号は、映らなくなって windowMs たつまで二度は返さない。
+  function FrameVoter(opts) {
+    opts = opts || {};
+    this.windowMs = opts.windowMs || 6000;
+    this.need = opts.need || 2;
+    this.frames = [];
+    this.done = Object.create(null);
+  }
+  // tag：そのコマを読んだ向き（回した角度）。番号が読めたコマの数が、ほかの向きより多い向きの番号だけ確定する
+  // （逆さまの数字を読むと、検算までたまたま合う別の番号に化けることがある。実物の控えで起きた）
+  FrameVoter.prototype.add = function (numbers, now, tag) {
+    now = now == null ? Date.now() : now;
+    var w = this.windowMs, self = this;
+    this.frames = this.frames.filter(function (f) { return now - f.t <= w; });
+    var set = Object.create(null);
+    (numbers || []).forEach(function (n) { set[n] = true; });
+    this.frames.push({ t: now, set: set, tag: tag == null ? '' : String(tag), has: !!(numbers && numbers.length) });
+    var byTag = Object.create(null);
+    this.frames.forEach(function (f) { if (f.has) byTag[f.tag] = (byTag[f.tag] || 0) + 1; });
+    var myTag = tag == null ? '' : String(tag);
+    var tagOk = Object.keys(byTag).every(function (t) { return t === myTag || byTag[t] < byTag[myTag]; });
+    var counts = Object.create(null);
+    this.frames.forEach(function (f) { Object.keys(f.set).forEach(function (n) { counts[n] = (counts[n] || 0) + 1; }); });
+    // 映らなくなって時間がたった確定済みの番号は、また確定できるようにする
+    Object.keys(this.done).forEach(function (n) { if (!counts[n] && now - self.done[n] > w) delete self.done[n]; });
+    Object.keys(this.done).forEach(function (n) { if (set[n]) self.done[n] = now; });
+    var out = [];
+    Object.keys(set).forEach(function (n) {
+      if (self.done[n] != null || counts[n] < self.need || !tagOk) return;
+      // 同じコマに一緒に出た番号は、別々に印刷された番号（計算書の3行など）なので取り合いにしない
+      var rival = Object.keys(counts).some(function (m) {
+        if (m === n || m.length !== n.length || counts[m] < counts[n] || digitDistance(m, n) > 2) return false;
+        return !self.frames.some(function (f) { return f.set[m] && f.set[n]; });
+      });
+      if (rival) return;
+      self.done[n] = now;
+      out.push(n);
+    });
+    return out;
+  };
+  // 確定を取り消し、その番号の読みを数えなおさないようにする（向きを取り違えていたときに使う）
+  FrameVoter.prototype.forget = function (n) {
+    delete this.done[n];
+    this.frames.forEach(function (f) { if (f.set[n]) { delete f.set[n]; f.has = Object.keys(f.set).length > 0; } });
+  };
+  // 逆さまにすると数字に見えない 3・4・7 の数（逆さまに読んだ読み違いには少ない）
+  function flipScore(n) { return String(n).replace(/[^347]/g, '').length; }
+  FrameVoter.prototype.reset = function () { this.frames = []; this.done = Object.create(null); };
+
+  // ---------- 明るさの配列の回転・前処理（カメラの1コマ用。Web Worker でも node でも動く） ----------
+  // 90度の倍数だけ回す（時計回り。canvas の rotate と同じ向き）
+  function rotateGray(g, w, h, deg) {
+    deg = ((deg % 360) + 360) % 360;
+    if (!deg) return { gray: g, w: w, h: h };
+    var n = w * h, out = new Uint8Array(n), x, y;
+    if (deg === 180) {
+      for (var i = 0; i < n; i++) out[i] = g[n - 1 - i];
+      return { gray: out, w: w, h: h };
+    }
+    if (deg === 90) {
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) out[x * h + (h - 1 - y)] = g[y * w + x];
+    } else if (deg === 270) {
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) out[(w - 1 - x) * h + y] = g[y * w + x];
+    } else throw new Error('90度の倍数だけ回せます');
+    return { gray: out, w: h, h: w };
+  }
+
+  // 濃淡を広げる（暗い所 2%・明るい所 2% を端に合わせる）。その場で書き換え
+  function stretchGray(g) {
+    var hist = new Uint32Array(256), i;
+    for (i = 0; i < g.length; i++) hist[g[i]]++;
+    var lo = 0, hi = 255, acc = 0, cut = g.length * 0.02;
+    for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > cut) { lo = i; break; } }
+    acc = 0;
+    for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc > cut) { hi = i; break; } }
+    if (hi - lo < 30) return g; // ほとんど真っ白・真っ黒（紙が映っていない）
+    var lut = new Uint8Array(256);
+    for (i = 0; i < 256; i++) lut[i] = Math.max(0, Math.min(255, Math.round((i - lo) * 255 / (hi - lo))));
+    for (i = 0; i < g.length; i++) g[i] = lut[g[i]];
+    return g;
+  }
+
+  // 明るさの配列を PGM（白黒の画像ファイルの形。圧縮なしなので作るのが速い）にする
+  function toPGM(g, w, h) {
+    var head = 'P5\n' + w + ' ' + h + '\n255\n';
+    var out = new Uint8Array(head.length + g.length);
+    for (var i = 0; i < head.length; i++) out[i] = head.charCodeAt(i);
+    out.set(g, head.length);
+    return out;
+  }
+
+  // カメラの1コマ（枠の中だけ・RGBA）を文字認識に渡す形にする
+  // opts.rot：回す角度（90の倍数）。opts.red（既定 true）：赤い印刷・書き込みを消す。opts.bars：NW-7 も探す
+  // 戻り値：{ pgm, w, h, dir:{horizontal, vertical, turn}, bars:{番号:回数}, dark }
+  function prepFrame(rgba, w, h, opts) {
+    opts = opts || {};
+    if (opts.red !== false) { if (opts.color === 'all') removeColor(rgba); else removeRed(rgba); }
+    var g = rgbaToGray(rgba, w, h);
+    var bars = opts.bars ? scanGray(g, w, h, { rows: 12, cols: 8 }) : {};
+    // 向きの手がかり（小さくして数える）
+    var st = Math.max(1, Math.round(Math.max(w, h) / 360)), sw = Math.floor(w / st), sh = Math.floor(h / st);
+    var small = new Uint8Array(sw * sh);
+    for (var y = 0; y < sh; y++) for (var x = 0; x < sw; x++) small[y * sw + x] = g[y * st * w + x * st];
+    var dir = lineDirection(small, sw, sh);
+    stretchGray(g);
+    var r = rotateGray(g, w, h, opts.rot || 0);
+    return { pgm: toPGM(r.gray, r.w, r.h), w: r.w, h: r.h, dir: { horizontal: dir.horizontal, vertical: dir.vertical, turn: dir.turn }, bars: bars };
+  }
+
+  // 次のコマで試す向きを決める
+  // shape：枠の形（'h' 横長／'v' 縦長）。横長の枠では文字は横向き（0度か、紙が逆さまなら180度）、縦長の枠では 90度か270度。
+  // state：{ hit: 前に番号が読めた向き, tried: その形で続けて外した回数 }
+  // 前に読めた向きを先に試し、外れたら同じ形のもう一方の向きと交互に試す。
+  function nextRotation(shape, state) {
+    var pair = shape === 'v' ? [90, 270] : shape === 'any' ? [0, 180, 90, 270] : [0, 180];
+    var hit = state && state.hit;
+    if (hit != null && pair.indexOf(hit) >= 0) pair = [hit].concat(pair.filter(function (r) { return r !== hit; }));
+    var k = (state && state.tried) || 0;
+    // 前に読めた向きは3回続けて外れるまで使い続ける（ぶれで1〜2回読めないことはよくある。逆さまを試すと読み違いの元）
+    if (hit != null && pair[0] === hit) return k < 3 ? hit : pair[(k - 2) % pair.length];
+    return pair[k % pair.length];
+  }
+  // 次のコマで使う読み方（n 通りのうち何番目か）。前に読めた読み方を先に使い、
+  // まだ読めていないときは2回外れるごとに次の読み方へ（向き 0/180 と組み合わせて 0A・180A・0B・180B の順に試す）。
+  // 読めた読み方があるときは3回外れるまでそれを続け、そのあと2回ごとに切り替える
+  function nextRecipe(state, n) {
+    n = n || 2;
+    var base = (state && state.recipe) || 0, k = (state && state.tried) || 0;
+    if (state && state.hit != null) return k < 3 ? base % n : (base + Math.floor((k - 1) / 2)) % n;
+    return (base + Math.floor(k / 2)) % n;
+  }
+
+  // ---------- NW-7 (Codabar) ----------
+  // 要素の並び：棒・すき間・棒・すき間・棒・すき間・棒（n=細い, w=太い）
+  var CODABAR = {
+    nnnnnww: '0', nnnnwwn: '1', nnnwnnw: '2', wwnnnnn: '3', nnwnnwn: '4',
+    wnnnnwn: '5', nwnnnnw: '6', nwnnwnn: '7', nwwnnnn: '8', wnnwnnn: '9',
+    nnnwwnn: '-', nnwwnnn: '$', wnnnwnw: ':', wnwnnnw: '/', wnwnwnn: '.',
+    nnwwwww: '+', nnwwnwn: 'A', nwnwnnw: 'B', nnnwnww: 'C', nnnwwwn: 'D'
+  };
+  var CODABAR_REV = {};
+  Object.keys(CODABAR).forEach(function (k) { CODABAR_REV[CODABAR[k]] = k; });
+  var STARTSTOP = { A: 1, B: 1, C: 1, D: 1 };
+
+  // 文字列を棒とすき間の幅の列にする（試験画像づくり用）
+  // 戻り値：幅の配列（棒から始まり、棒・すき間が交互）
+  function codabarWidths(text, narrow, wide) {
+    narrow = narrow || 1; wide = wide || 2.5;
+    var out = [];
+    for (var i = 0; i < text.length; i++) {
+      var p = CODABAR_REV[text[i].toUpperCase()];
+      if (!p) throw new Error('NW-7 で表せない文字: ' + text[i]);
+      for (var j = 0; j < 7; j++) out.push(p[j] === 'w' ? wide : narrow);
+      if (i < text.length - 1) out.push(narrow); // 文字の間のすき間
+    }
+    return out;
+  }
+
+  // 7本の幅を n/w に分ける（太いのは2本か3本）
+  function classify7(ws) {
+    var idx = [0, 1, 2, 3, 4, 5, 6].sort(function (a, b) { return ws[b] - ws[a]; });
+    var best = null;
+    [2, 3].forEach(function (k) {
+      var minWide = ws[idx[k - 1]], maxNarrow = ws[idx[k]];
+      var ratio = minWide / Math.max(maxNarrow, 0.0001);
+      var pat = ['n', 'n', 'n', 'n', 'n', 'n', 'n'];
+      for (var i = 0; i < k; i++) pat[idx[i]] = 'w';
+      var key = pat.join('');
+      if (CODABAR[key] && ratio >= 1.4 && (!best || ratio > best.ratio)) best = { ch: CODABAR[key], ratio: ratio, narrow: maxNarrow };
+    });
+    return best;
+  }
+
+  // 幅の列（runs[i] = {black, len}）から NW-7 を探す
+  function decodeRuns(runs) {
+    var results = [];
+    for (var s = 0; s + 7 <= runs.length; s++) {
+      if (!runs[s].black) continue;
+      // 前に十分な余白
+      var before = s > 0 ? runs[s - 1].len : Infinity;
+      var first = classify7(widthsAt(runs, s));
+      if (!first || !STARTSTOP[first.ch]) continue;
+      var charW = sum(widthsAt(runs, s));
+      if (before < charW * 0.6) continue;
+      var str = first.ch;
+      var pos = s + 7;
+      var ok = false;
+      while (pos + 8 <= runs.length) {
+        var gap = runs[pos];
+        if (gap.black) break;
+        if (gap.len > charW * 0.5) break; // 文字の間のすき間が大きすぎる＝終わり
+        var c = classify7(widthsAt(runs, pos + 1));
+        if (!c) break;
+        str += c.ch;
+        pos += 8;
+        if (STARTSTOP[c.ch]) {
+          var after = pos < runs.length ? runs[pos].len : Infinity;
+          if (after >= charW * 0.6) ok = true;
+          break;
+        }
+        if (str.length > 40) break;
+      }
+      if (ok && str.length >= 3) {
+        results.push(str);
+        s = pos - 1;
+      }
+    }
+    return results;
+  }
+  function widthsAt(runs, s) {
+    var w = [];
+    for (var i = 0; i < 7; i++) w.push(runs[s + i].len);
+    return w;
+  }
+  function sum(a) { var t = 0; for (var i = 0; i < a.length; i++) t += a[i]; return t; }
+
+  // 明るさの1列（0〜255）を棒とすき間に分ける
+  function lineToRuns(line) {
+    var n = line.length;
+    if (n < 30) return [];
+    var r = Math.max(8, Math.round(n / 24));
+    // 局所の最小・最大（ブロック単位で近似）
+    var bs = r;
+    var nb = Math.ceil(n / bs);
+    var bmin = new Array(nb), bmax = new Array(nb);
+    for (var b = 0; b < nb; b++) {
+      var mn = 255, mx = 0;
+      for (var i = b * bs; i < Math.min(n, (b + 1) * bs); i++) {
+        var v = line[i];
+        if (v < mn) mn = v; if (v > mx) mx = v;
+      }
+      bmin[b] = mn; bmax[b] = mx;
+    }
+    var runs = [];
+    var cur = null, len = 0;
+    for (var x = 0; x < n; x++) {
+      var bb = Math.floor(x / bs);
+      var lo = 255, hi = 0;
+      for (var d = -2; d <= 2; d++) {
+        var k = bb + d;
+        if (k < 0 || k >= nb) continue;
+        if (bmin[k] < lo) lo = bmin[k];
+        if (bmax[k] > hi) hi = bmax[k];
+      }
+      var black = (hi - lo) >= 40 ? line[x] < (lo + hi) / 2 : false;
+      if (black === cur) len++;
+      else {
+        if (cur !== null) runs.push({ black: cur, len: len });
+        cur = black; len = 1;
+      }
+    }
+    runs.push({ black: cur, len: len });
+    // 1画素の幅を少し正確に：そのまま使う
+    return runs;
+  }
+
+  // 明るさの1列から NW-7 を探す（逆向きも試す）
+  function decodeLine(line) {
+    var runs = lineToRuns(line);
+    var out = decodeRuns(runs);
+    // 逆さま（右から左）の棒：並びを逆にすれば普通の向きになる
+    decodeRuns(runs.slice().reverse()).forEach(function (s) { if (out.indexOf(s) < 0) out.push(s); });
+    return out;
+  }
+
+  // 画像（明るさの配列 gray, 幅 w, 高さ h）の横の線・縦の線を何本か調べる
+  // 戻り値：見つかった番号（チェックデジットが合うもの）と出た回数
+  function scanGray(gray, w, h, opts) {
+    opts = opts || {};
+    var rows = opts.rows || 24, cols = opts.cols == null ? 16 : opts.cols;
+    var counts = {};
+    function take(line) {
+      decodeLine(line).forEach(function (s) {
+        var n = numberFromBarcode(s);
+        if (n) counts[n] = (counts[n] || 0) + 1;
+      });
+    }
+    var line, y, x, i;
+    for (i = 1; i <= rows; i++) {
+      y = Math.floor(h * i / (rows + 1));
+      line = gray.subarray ? gray.subarray(y * w, y * w + w) : gray.slice(y * w, y * w + w);
+      take(line);
+    }
+    for (i = 1; i <= cols; i++) {
+      x = Math.floor(w * i / (cols + 1));
+      line = new Uint8Array(h);
+      for (y = 0; y < h; y++) line[y] = gray[y * w + x];
+      take(line);
+    }
+    return counts;
+  }
+
+  // RGBA → 明るさ
+  function rgbaToGray(data, w, h) {
+    var g = new Uint8Array(w * h);
+    for (var i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8;
+    return g;
+  }
+
+  // ---------- 一覧の照合 ----------
+  function buildIndex(numbers) {
+    var set = Object.create(null);
+    (numbers || []).forEach(function (n) { set[n] = true; });
+    return set;
+  }
+
+  // ---------- CSV ----------
+  function csvEscape(v) {
+    var s = String(v == null ? '' : v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function toCSV(rows) {
+    return rows.map(function (r) { return r.map(csvEscape).join(','); }).join('\r\n') + '\r\n';
+  }
+  // CSV の文字列から番号を拾う（列はどこでもよい。0 落ちの数値も戻す）
+  function numbersFromCSV(text) {
+    var out = [], seen = {};
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line.split(',').forEach(function (cell) {
+        var c = cell.replace(/^"|"$/g, '').trim();
+        var nums = /^\d{7,11}$/.test(c) ? numbersFromCell(Number(c)) : numbersFromCell(c);
+        nums.forEach(function (n) { if (!seen[n]) { seen[n] = 1; out.push(n); } });
+      });
+    });
+    return out;
+  }
+
+  return {
+    normalizeText: normalizeText,
+    checkDigitOk: checkDigitOk,
+    makeCheckDigit: makeCheckDigit,
+    formatNumber: formatNumber,
+    extractNumbers: extractNumbers,
+    digitDistance: digitDistance,
+    mergeCandidates: mergeCandidates,
+    removeRed: removeRed,
+    removeColor: removeColor,
+    lineDirection: lineDirection,
+    estimateSkew: estimateSkew,
+    numberFromBarcode: numberFromBarcode,
+    numbersFromCell: numbersFromCell,
+    numbersFromCSV: numbersFromCSV,
+    Voter: Voter,
+    FrameVoter: FrameVoter,
+    flipScore: flipScore,
+    rotateGray: rotateGray,
+    stretchGray: stretchGray,
+    toPGM: toPGM,
+    prepFrame: prepFrame,
+    nextRotation: nextRotation,
+    nextRecipe: nextRecipe,
+    codabarWidths: codabarWidths,
+    decodeRuns: decodeRuns,
+    lineToRuns: lineToRuns,
+    decodeLine: decodeLine,
+    scanGray: scanGray,
+    rgbaToGray: rgbaToGray,
+    buildIndex: buildIndex,
+    toCSV: toCSV
+  };
+});
