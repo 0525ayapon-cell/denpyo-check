@@ -109,11 +109,12 @@
       }
       // 12桁続き
       var re12 = /(?<!\d)(\d{12})(?!\d)/g;
-      while ((m = re12.exec(t))) push(m[0], m[1], li, true);
+      // 4-4-4 の前の塊（受付日と番号の頭がくっついた「202612018574-4111-…」など）の中は、12桁続きとして拾わない
+      while ((m = re12.exec(t))) if (!inside(used, m.index)) push(m[0], m[1], li, true);
       // 12桁＋「*」（未収計算書の「12桁*」）の「*」が文字認識で「4」になったもの：
       // 13桁続きで最後が4、先頭12桁の検算が合うときだけ拾う（お客様コード 0312345670-000 のハイフン抜けなどは拾わない）
       var re13 = /(?<!\d)(\d{12})4(?!\d)/g;
-      while ((m = re13.exec(t))) if (checkDigitOk(m[1])) push(m[0], m[1], li, true);
+      while ((m = re13.exec(t))) if (!inside(used, m.index) && checkDigitOk(m[1])) push(m[0], m[1], li, true);
     });
     return found;
   }
@@ -771,7 +772,69 @@
     return out;
   }
 
+  // ---------- 番号を手で直す ----------
+  // 入力欄の文字（全角・空白・ハイフンまじり）→ 数字だけ（12桁まで）と、4-4-4 の見せ方、検算
+  // 戻り値：{ digits, text: '1234-5678-9', complete: 12桁か, valid: 検算が合うか, left: あと何桁 }
+  function fixInput(s) {
+    var d = normalizeText(String(s == null ? '' : s)).replace(/\D/g, '').slice(0, 12);
+    var text = d.slice(0, 4) + (d.length > 4 ? '-' + d.slice(4, 8) : '') + (d.length > 8 ? '-' + d.slice(8) : '');
+    return { digits: d, text: text, complete: d.length === 12, valid: d.length === 12 && checkDigitOk(d), left: 12 - d.length };
+  }
+
+  // ---------- PDF の文字 ----------
+  // pdf.js の getTextContent で取った文字のかけらを、行にまとめる（文字認識はしない）。
+  // pages：[{ items:[{ str, transform:[a,b,c,d,x,y], width, height }], height: ページの高さ }]（ページの順）
+  // 戻り値：[{ page: 何ページ目（0から）, y: ページの上からの位置（0〜1）, text }]（ページの順 → 上から下。行の中は左から右）
+  // PDF の y は下から上に増えるので、上から下に並べるときは y の大きい順にする。かけらの並び（書かれた順）には頼らない。
+  function pdfLines(pages) {
+    var out = [];
+    (pages || []).forEach(function (pg, pi) {
+      var H = pg && pg.height > 0 ? pg.height : 0;
+      var its = ((pg && pg.items) || []).filter(function (it) {
+        return it && typeof it.str === 'string' && it.str.trim() && it.transform && it.transform.length >= 6;
+      }).map(function (it) {
+        var h = Math.abs(it.height || it.transform[3] || 0) || 10;
+        return { s: it.str, x: it.transform[4], y: it.transform[5], w: typeof it.width === 'number' ? it.width : null, h: h };
+      });
+      its.sort(function (a, b) { return b.y - a.y || a.x - b.x; });
+      var lines = [];
+      its.forEach(function (it) {
+        var L = lines.length ? lines[lines.length - 1] : null;
+        // 同じ行：高さの半分（最低 2）より近い
+        if (L && Math.abs(L.y - it.y) <= Math.max(2, Math.min(L.h, it.h) * 0.5)) L.items.push(it);
+        else lines.push({ y: it.y, h: it.h, items: [it] });
+      });
+      lines.forEach(function (L) {
+        L.items.sort(function (a, b) { return a.x - b.x; });
+        var t = '', prev = null;
+        L.items.forEach(function (it) {
+          // 前のかけらの右端から離れていれば空白を入れる（列の間）。幅がわからなければ空白を入れる
+          if (prev) t += prev.w == null || it.x - (prev.x + prev.w) > Math.min(prev.h, it.h) * 0.25 ? ' ' : '';
+          t += it.s; prev = it;
+        });
+        var yTop = H ? Math.min(1, Math.max(0, 1 - L.y / H)) : null;
+        out.push({ page: pi, y: yTop, text: t.replace(/\s+/g, ' ').trim() });
+      });
+    });
+    return out;
+  }
+  // PDF の行から番号を拾う（並び順のまま・同じ番号は1つ）。戻り値：{ numbers:[検算OK], bad:[検算の合わない12桁] }
+  function numbersFromPdfLines(lines) {
+    var numbers = [], bad = [], seen = {};
+    (lines || []).forEach(function (l) {
+      extractNumbers(l.text, { requireCheck: false }).forEach(function (c) {
+        if (seen[c.number]) return;
+        seen[c.number] = 1;
+        (c.valid ? numbers : bad).push(c.number);
+      });
+    });
+    return { numbers: numbers, bad: bad };
+  }
+
   return {
+    fixInput: fixInput,
+    pdfLines: pdfLines,
+    numbersFromPdfLines: numbersFromPdfLines,
     normalizeText: normalizeText,
     checkDigitOk: checkDigitOk,
     makeCheckDigit: makeCheckDigit,
