@@ -133,22 +133,145 @@
   // lists：[[{number, valid}], ...]
   // 戻り値：[{ number, valid, hits, near }]
   //   hits：何回の読み取りで出たか。near：検算が合わないとき、1桁ちがいの検算OKの番号（読み違いの候補）
+  //   候補に ph（何枚目の写真か）と y（写真の中の上下の位置。0＝上端、1＝下端）があれば、
+  //   結果にも ph（いちばん前の写真）と y（その写真での読みの真ん中の値）を付ける（並びは sortByPosition で）
   function mergeCandidates(lists) {
-    var map = Object.create(null), order = [];
+    var map = Object.create(null), order = [], pos = Object.create(null);
     lists.forEach(function (arr) {
       var once = {};
       (arr || []).forEach(function (c) {
         var n = c.number;
         if (!map[n]) { map[n] = { number: n, valid: checkDigitOk(n), hits: 0, near: null }; order.push(n); }
         if (!once[n]) { map[n].hits++; once[n] = 1; }
+        if (typeof c.y === 'number' && isFinite(c.y)) (pos[n] = pos[n] || []).push({ ph: c.ph || 0, y: c.y });
       });
     });
     var goods = order.filter(function (n) { return map[n].valid; });
     order.forEach(function (n) {
+      if (pos[n]) {
+        var ph = Math.min.apply(null, pos[n].map(function (p) { return p.ph; }));
+        var ys = pos[n].filter(function (p) { return p.ph === ph; }).map(function (p) { return p.y; }).sort(function (a, b) { return a - b; });
+        map[n].ph = ph;
+        map[n].y = ys.length % 2 ? ys[(ys.length - 1) / 2] : (ys[ys.length / 2 - 1] + ys[ys.length / 2]) / 2;
+      }
       if (map[n].valid) return;
       for (var i = 0; i < goods.length; i++) if (digitDistance(n, goods[i]) === 1) { map[n].near = goods[i]; break; }
     });
     return order.map(function (n) { return map[n]; });
+  }
+
+  // 写真の順 → 上から下の順に並べる（位置の無いものは後ろ。同じ位置なら元の順のまま）
+  function sortByPosition(items) {
+    return items.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) {
+      var pa = a.x.ph == null ? Infinity : a.x.ph, pb = b.x.ph == null ? Infinity : b.x.ph;
+      if (pa !== pb) return pa - pb;
+      var ya = a.x.y == null ? Infinity : a.x.y, yb = b.x.y == null ? Infinity : b.x.y;
+      if (ya !== yb) return ya - yb;
+      return a.i - b.i;
+    }).map(function (o) { return o.x; });
+  }
+
+  // 並んだ行（base）に、別の写真で読んだ並び（seq：上から下の [{ n, ph }]）を差し込む。
+  //   ・base にもある番号を目印にして、目印の間に新しい番号を入れる（同じ表を2回撮った・重なって撮った写真で順がくずれない）
+  //   ・目印が1つ以下（別のページの写真）のときは、base の後ろに続ける（＝写真の順 → 上から下）
+  //   ・両方に上下の位置（y）があり目印が2つ以上あれば、2枚目の位置を1枚目の位置に写して（となりの目印の間で直線）、
+  //     1枚目の行の間のその高さに入れる（目印の間に1枚目だけの行と2枚目だけの行が両方あっても順を決められる）
+  //   ・位置が無いときは、すぐ前の目印の後ろ（前に目印が無ければ次の目印の前）に入れる
+  //   ・差し込んだ行の ph は、目印の行の ph にする（写真ごとのまとまりを保つ）
+  // base の要素はそのまま（同じオブジェクト）返す。新しい行は seq の要素をそのまま使う
+  function mergeSequences(base, seq) {
+    var out = base.slice();
+    var at = function (n) { for (var i = 0; i < out.length; i++) if (out[i].n === n) return i; return -1; };
+    var isNum = function (v) { return typeof v === 'number' && isFinite(v); };
+    // 目印（両方で読めた番号）の上下の位置の組。いちばん多い写真（ph）の行だけ使う
+    var cnt = {}, P = null, phOf = {};
+    seq.forEach(function (x) { var k = x.n ? at(x.n) : -1; if (k >= 0 && isNum(x.y) && isNum(out[k].y)) { cnt[out[k].ph] = (cnt[out[k].ph] || 0) + 1; phOf[out[k].ph] = out[k].ph; } });
+    Object.keys(cnt).forEach(function (k) { if (P === null || cnt[k] > cnt[P]) P = k; });
+    var pairs = [];
+    if (P !== null) seq.forEach(function (x) { var k = x.n ? at(x.n) : -1; if (k >= 0 && isNum(x.y) && isNum(out[k].y) && String(out[k].ph) === P) pairs.push([x.y, out[k].y]); });
+    pairs.sort(function (a, b) { return a[0] - b[0]; });
+    pairs = pairs.filter(function (p, i) { return i === 0 || p[0] > pairs[i - 1][0]; });
+    // 2枚目の位置 → 1枚目の位置（となりの目印2つの間で直線で写す。外側はいちばん近い2つで延ばす）
+    function mapY(y) {
+      var i = 0;
+      while (i < pairs.length - 2 && y > pairs[i + 1][0]) i++;
+      var a = pairs[i], b = pairs[i + 1];
+      return a[1] + (y - a[0]) * (b[1] - a[1]) / (b[0] - a[0]);
+    }
+    // 目印が1つ以下なら別のページとみて、後ろに続ける（読み違いがたまたま重なっただけで間に入れない）
+    var anchors = seq.filter(function (x) { return x.n && at(x.n) >= 0; }).length;
+    if (anchors < 2) {
+      seq.forEach(function (x) { if (x.n && at(x.n) < 0) out.push(x); });
+      return out;
+    }
+    var prev = null; // 直前に置いた行（目印か差し込んだ行）
+    for (var i = 0; i < seq.length; i++) {
+      var x = seq[i];
+      if (!x.n) continue;
+      var k = at(x.n);
+      if (k >= 0) { prev = out[k]; continue; }
+      if (pairs.length >= 2 && isNum(x.y)) {
+        // 同じ表を撮った写真：1枚目の位置に写して、その写真の行の間に入れる
+        var yy = mapY(x.y);
+        x.y = yy; x.ph = phOf[P];
+        var pos = -1, last = -1;
+        for (var j = 0; j < out.length; j++) {
+          if (String(out[j].ph) !== P) continue;
+          last = j;
+          if (pos < 0 && isNum(out[j].y) && out[j].y > yy) pos = j;
+        }
+        out.splice(pos >= 0 ? pos : last + 1, 0, x);
+      } else if (prev) {
+        x.ph = prev.ph;
+        out.splice(out.indexOf(prev) + 1, 0, x);
+      } else {
+        // まだ目印が無い：この後の最初の目印の前に入れる。目印が全く無ければ後ろへ（別のページ＝写真の順 → 上から下）
+        var next = null;
+        for (var j2 = i + 1; j2 < seq.length && !next; j2++) { var q = seq[j2].n ? at(seq[j2].n) : -1; if (q >= 0) next = out[q]; }
+        if (next) { x.ph = next.ph; out.splice(out.indexOf(next), 0, x); }
+        else out.push(x);
+      }
+      prev = x;
+    }
+    return out;
+  }
+
+  // ---------- 束（10枚ずつ）----------
+  // 一覧の n 行目（1から）→ 束 = floor((n-1)/10)+1、束の中の順番 = (n-1)%10+1。表記は「束-順番」
+  var BUNDLE = 10;
+  function bundleOf(n) {
+    n = Math.floor(n);
+    if (!(n >= 1)) return null;
+    var b = Math.floor((n - 1) / BUNDLE) + 1, p = (n - 1) % BUNDLE + 1;
+    return { bundle: b, pos: p, label: b + '-' + p, text: b + '束目の' + p + '枚目' };
+  }
+  // 1〜9999 をひらがなの読みに（読み上げ用。「に の なな」の形にする）
+  var KANA1 = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'];
+  var KANA100 = ['', 'ひゃく', 'にひゃく', 'さんびゃく', 'よんひゃく', 'ごひゃく', 'ろっぴゃく', 'ななひゃく', 'はっぴゃく', 'きゅうひゃく'];
+  var KANA1000 = ['', 'せん', 'にせん', 'さんぜん', 'よんせん', 'ごせん', 'ろくせん', 'ななせん', 'はっせん', 'きゅうせん'];
+  function numKana(n) {
+    n = Math.floor(n);
+    if (!(n >= 1 && n <= 9999)) return String(n);
+    var th = Math.floor(n / 1000), h = Math.floor(n / 100) % 10, t = Math.floor(n / 10) % 10, o = n % 10;
+    return KANA1000[th] + KANA100[h] + (t ? (t > 1 ? KANA1[t] : '') + 'じゅう' : '') + KANA1[o];
+  }
+  function bundleSpeech(n) {
+    var b = bundleOf(n);
+    return b ? numKana(b.bundle) + ' の ' + numKana(b.pos) : '';
+  }
+  // 束ごとの進み具合。list：一覧（並び順）、isDone(n)：読んだか
+  // 戻り値：{ bundles:[{ bundle, size, done, complete, slots:[{ pos, label, n, done }] }], missing:[{ label, n }], done, completeCount }
+  function bundleSummary(list, isDone) {
+    var bundles = [], missing = [], done = 0;
+    (list || []).forEach(function (n, i) {
+      var b = bundleOf(i + 1);
+      if (!bundles[b.bundle - 1]) bundles[b.bundle - 1] = { bundle: b.bundle, size: 0, done: 0, complete: false, slots: [] };
+      var g = bundles[b.bundle - 1], d = !!isDone(n);
+      g.size++; if (d) { g.done++; done++; } else missing.push({ label: b.label, n: n });
+      g.slots.push({ pos: b.pos, label: b.label, n: n, done: d });
+    });
+    bundles.forEach(function (g) { g.complete = g.done === g.size; });
+    return { bundles: bundles, missing: missing, done: done, completeCount: bundles.filter(function (g) { return g.complete; }).length };
   }
 
   // ---------- 写真の前処理（画素の計算だけ。node でも試せる） ----------
@@ -656,6 +779,12 @@
     extractNumbers: extractNumbers,
     digitDistance: digitDistance,
     mergeCandidates: mergeCandidates,
+    sortByPosition: sortByPosition,
+    mergeSequences: mergeSequences,
+    bundleOf: bundleOf,
+    numKana: numKana,
+    bundleSpeech: bundleSpeech,
+    bundleSummary: bundleSummary,
     removeRed: removeRed,
     removeColor: removeColor,
     lineDirection: lineDirection,
