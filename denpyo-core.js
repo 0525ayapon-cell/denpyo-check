@@ -32,6 +32,8 @@
 
   // 表示用 0000-0000-0000
   function formatNumber(n12) {
+    n12 = String(n12 == null ? '' : n12);
+    if (n12.length < 12) return n12; // 未確定の行（空）や途中の入力はそのまま
     return n12.slice(0, 4) + '-' + n12.slice(4, 8) + '-' + n12.slice(8, 12);
   }
 
@@ -747,7 +749,7 @@
   // ---------- 一覧の照合 ----------
   function buildIndex(numbers) {
     var set = Object.create(null);
-    (numbers || []).forEach(function (n) { set[n] = true; });
+    (numbers || []).forEach(function (n) { if (n) set[n] = true; }); // 空（未確定の行）は照合に入れない
     return set;
   }
 
@@ -770,6 +772,33 @@
       });
     });
     return out;
+  }
+
+  // ---------- 一覧の行の数え方（読めずに抜けた行の見積もり） ----------
+  // ys：1枚の写真の中で読めた行の位置（0〜1・上から下の昇順）。行の間隔（ピッチ）を求め、
+  // となり合う2行の間が 2〜6 行ぶんあいていれば、その間に読めなかった行があるとみて位置を補う。
+  // 戻り値：{ pitch, gaps:[{ at: i（ys[i] と ys[i+1] の間）, count, ys:[補った位置] }] }（ピッチが決められなければ gaps は空）
+  function findGaps(ys) {
+    var v = (ys || []).filter(function (y) { return typeof y === 'number' && isFinite(y); });
+    if (v.length < 4) return { pitch: null, gaps: [] };
+    var d = [];
+    for (var i = 0; i + 1 < v.length; i++) d.push(v[i + 1] - v[i]);
+    var sorted = d.filter(function (x) { return x > 1e-6; }).sort(function (a, b) { return a - b; });
+    if (sorted.length < 3) return { pitch: null, gaps: [] };
+    var base = sorted[Math.floor(sorted.length * 0.4)];
+    var near = sorted.filter(function (x) { return x >= base * 0.7 && x <= base * 1.3; });
+    if (near.length < 3) return { pitch: null, gaps: [] };
+    var pitch = near[Math.floor(near.length / 2)];
+    var gaps = [];
+    d.forEach(function (x, i) {
+      var k = Math.round(x / pitch);
+      if (k >= 2 && k <= 6 && Math.abs(x - k * pitch) <= pitch * 0.3) {
+        var ys2 = [];
+        for (var j = 1; j < k; j++) ys2.push(v[i] + x * j / k);
+        gaps.push({ at: i, count: k - 1, ys: ys2 });
+      }
+    });
+    return { pitch: pitch, gaps: gaps };
   }
 
   // ---------- 番号を手で直す ----------
@@ -833,6 +862,7 @@
 
   return {
     fixInput: fixInput,
+    findGaps: findGaps,
     pdfLines: pdfLines,
     numbersFromPdfLines: numbersFromPdfLines,
     normalizeText: normalizeText,
