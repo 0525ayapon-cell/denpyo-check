@@ -1,5 +1,6 @@
-// ログイン画面（メールに届く6桁の番号）。index.html の <head> で auth-config.js の次に読む。
-// サーバーに送るのはメールアドレス・番号・端末の鍵だけ。伝票の情報は送らない。
+// ログイン画面（メールに届く6桁の番号）。アプリを選ぶ画面（index.html）と各アプリの <head> で auth-config.js の次に読む。
+// 画面の題字は、そのページの <html data-app-name="…">。1回ログインすれば、同じ場所のどのページも開ける。
+// サーバーに送るのはメールアドレス・番号・端末の鍵と、登録の申請のときの名前だけ。伝票の情報は送らない。
 (function () {
   'use strict';
   var URL_ = String(window.LPS_AUTH_URL || '').trim();
@@ -106,6 +107,9 @@
     '#lpsAuth .la-msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; }',
     '#lpsAuth .la-msg[data-kind="error"] { border-left-color: #D90000; background: #FDEEEE; color: #8A0000; font-weight: 700; }',
     '#lpsAuth .la-off { visibility: hidden; }',
+    /* 番号の欄と名前の欄は同じ場所に重ねる（切り替えても、ほかの部品は動かない） */
+    '#lpsAuth .la-stack { display: grid; }',
+    '#lpsAuth .la-stack > form { grid-area: 1 / 1; }',
     '#lpsAuth :focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }'
   ].join('\n');
 
@@ -119,17 +123,25 @@
     '<button class="la-btn" id="laSend" type="submit">番号を送る</button>' +
     '</form>' +
     '<div class="la-msg" id="laMsg" role="status" aria-live="polite"></div>' +
+    '<div class="la-stack">' +
+    '<form id="laNameForm" class="la-off" novalidate>' +
+    '<label for="laName">お名前</label>' +
+    '<input id="laName" type="text" autocomplete="name" maxlength="40" enterkeyhint="send">' +
+    '<button class="la-btn" id="laApply" type="submit">登録を申請</button>' +
+    '</form>' +
     '<form id="laCodeForm" novalidate>' +
     '<label for="laCode">メールに届いた6桁の番号</label>' +
     '<input id="laCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" enterkeyhint="go" disabled>' +
     '<button class="la-btn" id="laOpen" type="submit" disabled>開く</button>' +
     '</form>' +
+    '</div>' +
     '</div>';
 
   var root = null, el = {}, mode = 'login', busy = '', sentTo = '', sentAt = 0, tick = null, observer = null;
 
   function $(id) { return el[id] || (el[id] = root.querySelector('#' + id)); }
   function mailValue() { return $('laMail').value.normalize('NFKC').trim().toLowerCase(); }
+  function nameValue() { return $('laName').value.replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, '').trim().slice(0, 40); }
   function mailOk(v) { return /^[a-z0-9_][a-z0-9._+\-]*@[a-z0-9\-]+(\.[a-z0-9\-]+)*\.[a-z]{2,}$/.test(v); }
   function say(text, kind) { var m = $('laMsg'); m.textContent = text; m.setAttribute('data-kind', kind || ''); }
 
@@ -139,10 +151,15 @@
     var waiting = !apply && sentTo && v === sentTo ? Math.ceil((sentAt + RESEND_MS - Date.now()) / 1000) : 0;
     var codeReady = !apply && !!sentTo && v === sentTo;
     var send = $('laSend');
-    send.textContent = busy === 'send' ? '送っています…' : busy === 'apply' ? '申請しています…' : apply ? '登録を申請' :
+    send.textContent = busy === 'send' ? '送っています…' :
       waiting > 0 ? 'もう一度送る（あと' + waiting + '秒）' : (sentTo && v === sentTo ? 'もう一度送る' : '番号を送る');
     send.disabled = !!busy || waiting > 0;
     send.classList.toggle('la-sub', codeReady);
+    send.classList.toggle('la-off', apply); // 申請は下の「登録を申請」から。場所は残して見えなくする
+    $('laApply').textContent = busy === 'apply' ? '申請しています…' : '登録を申請';
+    $('laApply').disabled = !!busy;
+    $('laName').readOnly = !!busy;
+    $('laNameForm').classList.toggle('la-off', !apply);
     $('laOpen').textContent = busy === 'verify' ? '確かめています…' : '開く';
     $('laOpen').disabled = !!busy || !codeReady;
     $('laCode').disabled = !codeReady;
@@ -157,7 +174,7 @@
 
   function setMode(m) {
     mode = m;
-    if (m === 'apply') say('使うメールアドレスを入れて申請します。承認されるとメールが届きます。');
+    if (m === 'apply') say('メールアドレスとお名前を入れて申請します。承認されるとメールが届きます。');
     else say(sentTo ? 'メールの6桁の番号を入れてください。' : '登録したメールアドレスに、番号を送ります。');
     paint();
   }
@@ -176,11 +193,13 @@
     var v = mailValue();
     if (!mailOk(v)) { say('メールアドレスの形を確かめてください。', 'error'); $('laMail').focus(); return; }
     var apply = mode === 'apply';
+    var name = apply ? nameValue() : '';
+    if (apply && !name) { say('お名前を入れてください。', 'error'); $('laName').focus(); return; }
     if (!apply && v === sentTo && Date.now() < sentAt + RESEND_MS) return;
     busy = apply ? 'apply' : 'send';
     say(apply ? '申請しています。少し待ってください。' : '番号を送っています。少し待ってください。', 'wait');
     paint();
-    call({ action: apply ? 'apply' : 'code', email: v }).then(function (r) {
+    call(apply ? { action: 'apply', email: v, name: name } : { action: 'code', email: v }).then(function (r) {
       busy = '';
       if (apply) {
         if (r && r.ok) say('受け付けました。承認されるとメールが届きます。そのあと「ログイン」から入ります。', 'ok');
@@ -252,6 +271,8 @@
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-labelledby', 'laTitle');
     root.innerHTML = HTML;
+    var appName = document.documentElement.getAttribute('data-app-name');
+    if (appName) root.querySelector('#laTitle').textContent = appName;
     document.body.appendChild(root);
     Array.prototype.forEach.call(document.body.children, freeze);
     observer = new MutationObserver(function (list) {
@@ -261,6 +282,7 @@
 
     $('laMailForm').addEventListener('submit', onMail);
     $('laCodeForm').addEventListener('submit', onCode);
+    $('laNameForm').addEventListener('submit', onMail);
     $('laMail').addEventListener('input', paint);
     $('laCode').addEventListener('input', function () {
       if ($('laCode').value.normalize('NFKC').replace(/\D/g, '').length === 6) onCode();
