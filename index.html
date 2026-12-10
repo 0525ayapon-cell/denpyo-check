@@ -1572,6 +1572,8 @@
   function posLabel(n) { return posOf[n] ? C.bundleOf(posOf[n]).label : ''; }
   // CSV・コピーで Excel が「2-7」を日付（2月7日）に変えないよう、="2-7" の形にする（Excel では 2-7 と出る）
   function asText(v) { return v ? '="' + v + '"' : ''; }
+  // 読み込んだ表の文字が、CSV・コピー先の Excel で計算式として動かないように、先頭に ' を付ける（-500 のような数はそのまま）
+  function noFormula(v) { var t = String(v == null ? '' : v); return /^[\s]*[=+@\-\t\r]/.test(t) && !/^\s*[+\-]?[\d,]+(\.\d+)?\s*$/.test(t) ? "'" + t : v; }
   // 「修正」の列：手で直した行は「手で修正（元 xxxx-xxxx-xxxx）」、足した行は「手で追加」
   function fixNote(fx) { return !fx ? '' : fx.unres ? '未確定（読めなかった行）' : fx.resolved ? '手で入力（読めなかった行）' : fx.from ? '手で修正（元 ' + C.formatNumber(fx.from) + '）' : '手で追加'; }
   // 一覧の表（一覧の順のまま・読んでいない伝票も1行ずつ）。右端が「チェック」：読んだ行は ✓、まだの行は空欄（その左の「未読」に「なし」）
@@ -1579,7 +1581,7 @@
   function listAoa(nums, fix, src, forText) {
     var T = forText ? asText : function (v) { return v; };
     var file = !!(src && src.head);
-    var head = file ? src.head.concat(['束-順番', '修正', '未読', 'チェック'])
+    var head = file ? (forText ? src.head.map(noFormula) : src.head).concat(['束-順番', '修正', '未読', 'チェック'])
       : ['受付日', '束-順番', '原票No.', '伝票番号（数字のみ）', '検算', '修正', '未読', 'チェック'];
     return [head].concat(nums.map(function (n, i) {
       var fx = fix && fix[i], pos = T(C.bundleOf(i + 1).label), found = !!(n && seen[n]);
@@ -1592,7 +1594,7 @@
       var cells = (own || old || src.head.map(function () { return ''; })).slice();
       if (!own && n) cells[src.numCol] = C.formatNumber(n); // 手で直した・足した行は、番号の列に今の番号
       // CSV・コピー：先頭が0の数字や長い番号は、Excel が0を消したり指数にしたりしない形にする
-      if (forText) cells = cells.map(function (v) { var t = String(v == null ? '' : v); return /^(0\d+|\d{11,})$/.test(t) ? asText(t) : v; });
+      if (forText) cells = cells.map(function (v) { var t = String(v == null ? '' : v); return /^(0\d+|\d{11,})$/.test(t) ? asText(t) : noFormula(v); });
       return cells.concat([pos, fixNote(fx)], tail);
     }));
   }
