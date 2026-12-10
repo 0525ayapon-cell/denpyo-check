@@ -22,5 +22,20 @@ window.LPS_APPS = [
       '<circle cx="66" cy="69" r="23" fill="#D90000" stroke="#fff" stroke-width="4"/>' +
       '<path d="M54 69l9 9 16-17" fill="none" stroke="#fff" stroke-width="8"/>' +
       '</svg>'
+  },
+  {
+    name: '意見箱',
+    desc: '困りごとや提案を送る。匿名も選べる',
+    url: 'iken.html',
+    icon:
+      '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">' +
+      // 投函する紙（吹き出しの形）
+      '<path d="M20 6h56v38H50L38 56V44H20z" fill="#D90000"/>' +
+      '<path d="M30 17h36v6H30zM30 29h24v6H30z" fill="#fff"/>' +
+      // 箱（上に差し込み口）
+      '<path d="M8 58h80v32H8z" fill="#fff" stroke="#222" stroke-width="4"/>' +
+      '<path d="M24 62h48v6H24z" fill="#222"/>' +
+      '<path d="M34 77h28v5H34z" fill="#D90000"/>' +
+      '</svg>'
   }
 ];

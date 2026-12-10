@@ -1,6 +1,7 @@
 // ログイン画面（メールに届く6桁の番号）。アプリを選ぶ画面（index.html）と各アプリの <head> で auth-config.js の次に読む。
 // 画面の題字は、そのページの <html data-app-name="…">。1回ログインすれば、同じ場所のどのページも開ける。
-// サーバーに送るのはメールアドレス・番号・端末の鍵と、登録の申請のときの名前だけ。伝票の情報は送らない。
+// ログインでサーバーに送るのはメールアドレス・番号・端末の鍵と、登録の申請のときの名前だけ。伝票の情報は送らない。
+// 意見箱（iken.html）は window.LPSAuth.send で、本文と匿名かどうかを端末の鍵と一緒に送る。
 (function () {
   'use strict';
   var URL_ = String(window.LPS_AUTH_URL || '').trim();
@@ -77,6 +78,18 @@
     try { if (why) sessionStorage.setItem(NOTE, why); } catch (e) {}
     location.reload();
   }
+
+  // ---------- アプリから使う ----------
+  window.LPSAuth = {
+    // この端末の鍵を付けてサーバーに送る
+    send: function (data) {
+      var s = session();
+      if (!s) return Promise.resolve({ ok: false, error: 'auth' });
+      return call(Object.assign({}, data, { key: s.key }));
+    },
+    // サーバーに「鍵が使えない」と言われたとき：ログイン画面に戻す
+    relogin: function () { kick(session() ? 'revoked' : 'old'); }
+  };
 
   // ---------- 画面 ----------
   var CSS = [

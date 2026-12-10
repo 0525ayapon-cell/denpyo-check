@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ja" data-app-name="意見箱">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#ffffff">
+<!-- 外への通信はログインの確認と投稿だけに絞る -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<title>意見箱｜リプス・ワークス</title>
+<style>
+  :root {
+    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
+    --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  html, body { margin: 0; }
+  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; min-height: 480px; display: flex; flex-direction: column; }
+  .bar { flex: none; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
+  .logo { flex: none; width: 44px; height: 44px; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
+  .company { font-size: 11px; color: #444; white-space: nowrap; }
+  h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
+  .redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
+  .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
+  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  nav { flex: none; display: flex; height: 41px; border-bottom: 1px solid var(--rule); }
+  .back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+  /* 上から順に固定の高さ。書く欄だけが画面の残りを使う（中身では大きさが変わらない） */
+  main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
+  .writehead { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 28px; }
+  label[for="text"] { font-family: var(--mincho); font-size: 18px; font-weight: 700; white-space: nowrap; }
+  #count { font-size: 14px; color: #555; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #count.over { color: var(--brand); font-weight: 700; }
+  textarea { flex: 1 1 0; min-height: 96px; width: 100%; resize: none; border: 2px solid var(--ink); background: #fff; color: #000; padding: 10px 12px; font: inherit; font-size: 17px; line-height: 1.6; }
+  textarea[readonly] { border-color: #CCC; background: #F4F4F4; }
+  fieldset { flex: none; display: grid; grid-template-columns: 1fr 1fr; height: 48px; margin: 10px 0 0; padding: 0; border: 0; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  fieldset label { position: relative; display: flex; align-items: center; justify-content: center; height: 48px; border: 2px solid var(--brand); color: var(--brand); font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: rgba(217, 0, 0, .15); }
+  fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  fieldset label:has(input:checked) { background: var(--brand); color: #fff; }
+  fieldset label:has(input:checked) span::before { content: "✓ "; }
+  fieldset label:has(input:focus-visible) { outline: 3px solid #FFB400; outline-offset: 2px; z-index: 1; }
+  fieldset:disabled label { border-color: #CCC; color: #666; cursor: default; }
+  fieldset:disabled label:has(input:checked) { background: #CCC; color: #000; }
+  #who { flex: none; height: 40px; margin: 4px 0 0; font-size: 13px; line-height: 20px; color: #333; overflow: hidden; word-break: auto-phrase; }
+  #send { flex: none; height: 52px; margin-top: 4px; border: 2px solid var(--brand); background: var(--brand); color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+  #send:active { filter: brightness(.88); }
+  #send:disabled { border-color: #CCC; background: #EEE; color: #666; cursor: default; filter: none; }
+  #msg { flex: none; height: 78px; margin-top: 8px; padding: 6px 10px; border-left: 4px solid transparent; font-size: 14px; line-height: 22px; overflow: hidden; }
+  #msg[data-kind="wait"] { border-left-color: #888; background: #F4F4F4; }
+  #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
+  #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
+  textarea:focus-visible, #send:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="logo"><img id="logoImg" src="img/logo.png" alt=""></span>
+  <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>意見箱</h1></div>
+</header>
+<div class="redband" aria-hidden="true"><span class="en">VOICE</span><span class="ja">意見箱</span></div>
+<nav><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a></nav>
+<main>
+  <div class="writehead"><label for="text">意見を書く</label><span id="count">残り 1000字</span></div>
+  <textarea id="text" placeholder="困っていること、直してほしいこと、思いついたことなど" aria-describedby="count"></textarea>
+  <fieldset id="how">
+    <legend>名前の出し方</legend>
+    <label><input type="radio" name="how" id="anon" value="anon" checked><span>匿名で送る</span></label>
+    <label><input type="radio" name="how" id="named" value="named"><span>名前を出して送る</span></label>
+  </fieldset>
+  <p id="who" aria-live="polite">誰が書いたかは記録されません。</p>
+  <button type="button" id="send">送る</button>
+  <div id="msg" role="status" aria-live="polite"></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var MAX = 1000;
+  var DRAFT = 'lpsOpinionDraft'; // 書きかけ。ログインし直しで読み直されても消えないように、このタブにだけ置く
+  function $(id) { return document.getElementById(id); }
+  var text = $('text'), send = $('send'), how = $('how'), busy = false;
+
+  var logo = $('logoImg');
+  var hide = function () { logo.style.visibility = 'hidden'; };
+  logo.addEventListener('error', hide);
+  if (logo.complete && !logo.naturalWidth) hide();
+
+  function say(t, kind) { var m = $('msg'); m.textContent = t; m.setAttribute('data-kind', kind || ''); }
+  // サーバーと同じ数え方（前後の空白は数えない）
+  function body() { return text.value.replace(/\r\n?/g, '\n').trim(); }
+  function paint() {
+    var left = MAX - body().length;
+    $('count').textContent = left >= 0 ? '残り ' + left + '字' : (-left) + '字多いです';
+    $('count').classList.toggle('over', left < 0);
+    $('who').textContent = $('named').checked
+      ? 'お名前（登録がなければメールアドレス）も一緒に届きます。'
+      : '誰が書いたかは記録されません。';
+    send.textContent = busy ? '送っています…' : '送る';
+    send.disabled = busy;
+    how.disabled = busy;
+    text.readOnly = busy;
+  }
+  function keep() {
+    try {
+      if (text.value) sessionStorage.setItem(DRAFT, JSON.stringify({ text: text.value, named: $('named').checked }));
+      else sessionStorage.removeItem(DRAFT);
+    } catch (e) {}
+  }
+
+  function failText(error) {
+    if (error === 'bad') return 'まだ使えません。管理者がサーバーを更新すると使えます。書いた文は残っています。';
+    if (error === 'limit') return 'この端末から送れるのは1日10件までです。文をコピーしておき、明日送ってください。';
+    if (error === 'full') return '今日の受付はいっぱいです。文をコピーしておき、明日送ってください。';
+    if (error === 'long') return '1000字を超えています。短くしてから「送る」を押してください。';
+    if (error === 'empty') return '意見が書かれていません。上の欄に書いてから「送る」を押してください。';
+    if (error === 'offline') return '送れませんでした。電波がありません。つながる場所で、もう一度「送る」を押してください。';
+    if (error === 'network') return '送れませんでした。つながりません。少し待って、もう一度「送る」を押してください。';
+    return '送れませんでした。サーバーのエラーです。少し待って、もう一度「送る」を押してください。';
+  }
+  function fail(error) { busy = false; paint(); say(failText(error), 'error'); }
+
+  function submit() {
+    if (busy) return;
+    var t = body();
+    if (!t) { fail('empty'); text.focus(); return; }
+    if (t.length > MAX) { fail('long'); return; }
+    if (!window.LPSAuth) { say('まだ使えません。ページを開き直してください。直らないときは管理者に伝えてください。', 'error'); return; }
+    busy = true;
+    keep();
+    paint();
+    say('送っています。このまま少し待ってください。', 'wait');
+    window.LPSAuth.send({ action: 'opinion', text: t, anonymous: !$('named').checked }).then(function (r) {
+      if (r && r.ok) {
+        busy = false;
+        text.value = '';
+        keep();
+        paint();
+        say('送りました。ありがとうございます。', 'ok');
+        return;
+      }
+      if (r && r.error === 'auth') { keep(); window.LPSAuth.relogin(); return; }
+      fail(r && r.error);
+    }, function () { fail(navigator.onLine === false ? 'offline' : 'network'); });
+  }
+
+  text.addEventListener('input', function () { if ($('msg').getAttribute('data-kind')) say(''); keep(); paint(); });
+  how.addEventListener('change', function () { keep(); paint(); });
+  send.addEventListener('click', submit);
+
+  var d = null;
+  try { d = JSON.parse(sessionStorage.getItem(DRAFT)); } catch (e) {}
+  if (d && typeof d.text === 'string' && d.text) {
+    text.value = d.text;
+    if (d.named) $('named').checked = true;
+    say('書きかけの文が残っています。まだ送られていません。', 'wait');
+  }
+  paint();
+})();
+</script>
+</body>
+</html>
