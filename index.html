@@ -36,16 +36,23 @@
   .app svg { width: 104px; height: 104px; display: block; }
   .app .name { font-family: var(--mincho); font-size: 20px; font-weight: 700; line-height: 1.35; }
   .app .desc { font-size: 13px; color: #555; word-break: auto-phrase; }
+  .reload { flex: none; margin-left: auto; width: 72px; height: 48px; padding: 0; border: 2px solid var(--brand); border-radius: 0; background: #fff; color: var(--brand); font: 700 15px var(--font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .reload:active { background: #F4F4F4; }
+  .reload:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+  .reload:disabled { opacity: .55; }
+  .reload-msg { margin: 16px 0 0; min-height: 1.5em; font-size: 14px; color: var(--brand); }
 </style>
 </head>
 <body>
 <header>
   <span class="logo"><img id="logoImg" src="img/logo.png" alt=""></span>
   <div><span class="company">株式会社リプス・ワークス</span><h1>アプリを選ぶ</h1></div>
+  <button type="button" class="reload" id="reloadBtn">更新</button>
 </header>
 <div class="redband" aria-hidden="true"><span class="en">APPS</span><span class="ja">社内アプリ</span></div>
 <main>
   <ul class="apps" id="apps"></ul>
+  <p class="reload-msg" id="reloadMsg" role="status"></p>
 </main>
 <script src="apps.js"></script>
 <script>
@@ -66,6 +73,31 @@
     var desc = document.createElement('span'); desc.className = 'desc'; desc.textContent = app.desc || '';
     a.appendChild(name); a.appendChild(desc);
     li.appendChild(a); list.appendChild(li);
+  });
+
+  // 「更新」：スマホに残っている古いファイルを取り直してから、開き直す（保存した一覧や履歴は消えない）
+  var btn = document.getElementById('reloadBtn');
+  var msg = document.getElementById('reloadMsg');
+  try {
+    if (sessionStorage.getItem('lpsReloaded')) { sessionStorage.removeItem('lpsReloaded'); msg.textContent = '最新にしました。'; }
+  } catch (e) {}
+  var get = function (url) {
+    return fetch(url, { cache: 'reload' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); });
+  };
+  btn.addEventListener('click', function () {
+    btn.disabled = true; btn.textContent = '更新中'; msg.textContent = '';
+    // まず一覧を取り直し、そこに書かれたアプリのページも取り直す
+    get('apps.js').then(function (text) {
+      var pages = (text.match(/url:\s*'[^']+'/g) || []).map(function (m) { return m.split("'")[1]; });
+      var files = ['./', 'index.html', 'auth.js', 'auth-config.js', 'denpyo-core.js', 'denpyo-worker.js', 'paddle-ocr.js', 'paddle-worker.js'];
+      return Promise.all(files.concat(pages).map(get));
+    }).then(function () {
+      try { sessionStorage.setItem('lpsReloaded', '1'); } catch (e) {}
+      location.reload();
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = '更新';
+      msg.textContent = '更新できませんでした。電波のある所で、もう一度押してください。';
+    });
   });
 })();
 </script>
