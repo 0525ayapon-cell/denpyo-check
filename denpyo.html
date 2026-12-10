@@ -752,7 +752,7 @@
   <div class="hpbox">
     <div class="hphead"><h2 id="hpTitle">結果を表示する時間</h2><button class="btn" id="holdClose" type="button">閉じる</button></div>
     <fieldset>
-      <legend>「あり」<small>（読み取り済み・要確認も同じ）</small></legend>
+      <legend>「あり」<small>（要確認も同じ）</small></legend>
       <div class="secs" data-for="optHoldOk"><button type="button" data-sec="0.5">0.5秒</button><button type="button" data-sec="1">1秒</button><button type="button" data-sec="2">2秒</button><button type="button" data-sec="3">3秒</button><button type="button" data-sec="5">5秒</button><button type="button" data-sec="10">10秒</button></div>
       <label class="holdset">ほかの秒数 <input type="number" id="optHoldOk" min="0" max="30" step="0.5" value="5" inputmode="decimal"> 秒</label>
     </fieldset>
@@ -1052,7 +1052,7 @@
     $('vMark').textContent = ok ? 'あり' : 'なし';
     var bdg = $('vBadge');
     bdg.textContent = ok ? 'あり' : 'なし'; bdg.className = 'vbadge ' + (ok ? 'ok' : 'ng') + (warn ? ' warn' : ''); bdg.hidden = false;
-    clearTimeout(badgeTimer); badgeTimer = setTimeout(function () { bdg.hidden = true; }, 3000);
+    showBadgeFor(ok || note ? settings.holdOk : settings.holdNg);
     renderMasu($('vMasu'), n);
     // 一覧にあれば置き場所（束-順番）を大きく出す
     var at = ok && posOf[n] ? C.bundleOf(posOf[n]) : null;
@@ -1082,7 +1082,7 @@
       if (at0) sayPos('よみとりずみ ' + C.bundleSpeech(posOf[n]), at0.label);
       lastShown = { n: n, h: before }; camBundle = null; renderCamBund();
       beep(ok);
-      startHold('ok');
+      startHold(ok || before.note ? 'ok' : 'ng'); // 読み取り済みも、あり／なしそれぞれの長さ
       return;
     }
     var at = paintVerdict(n, 'new', VIA[via] + 'で読み取り　' + timeStr(now) + (extra ? '　' + extra : ''), note);
@@ -1097,13 +1097,18 @@
   }
 
   // ---------- 結果を止めて見せる（カメラで読んでいるときだけ） ----------
-  // あり・読み取り済み・要確認は settings.holdOk 秒、なしは settings.holdNg 秒。その間は次を読まない。
+  // あり・要確認は settings.holdOk 秒、なしは settings.holdNg 秒（読み取り済みも同じ分け方）。その間は次を読まない。映像の上の札も同じ長さ。
   // 「次へ」か判定・映像を押すとすぐ次へ。「番号を直す」の間は、直し終わるまで止めたまま。
   var hold = null, holdTimer = null;
   function isHeld() { return !!hold && (hold.editing || Date.now() < hold.until); }
+  // 映像の上の「あり／なし」の札を、設定した秒数だけ出す
+  function showBadgeFor(sec) {
+    clearTimeout(badgeTimer); badgeTimer = setTimeout(function () { $('vBadge').hidden = true; }, sec * 1000);
+  }
   function startHold(kind) {
     if (running !== 'camera') return;
     var sec = kind === 'ng' ? settings.holdNg : settings.holdOk;
+    showBadgeFor(sec); // 止める時間を数え直したら、札も同じ時間にする
     if (!(sec > 0)) { endHold(); return; }
     hold = { kind: kind, ms: sec * 1000, until: Date.now() + sec * 1000, editing: false, t0: Date.now() };
     $('hold').hidden = false; $('nextBtn').hidden = false;
@@ -1128,6 +1133,7 @@
     var was = !!hold;
     hold = null;
     $('hold').hidden = true; $('nextBtn').hidden = true;
+    if (was) { clearTimeout(badgeTimer); $('vBadge').hidden = true; } // 「次へ」で札も消す
     if (was && running === 'camera') { barVoter.reset(); ocrVoter.reset(); setState('次の伝票を映してください'); }
   }
   function skipHold() { if (hold && !hold.editing) endHold(); }
