@@ -50,3 +50,21 @@
 - ファイル：1 個
   - `xlsx/xlsx.full.min.js`  930 KB  sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT
 
+## onnxruntime-web 1.31.1
+- 用途：AI の文字認識（PaddleOCR のモデル）をブラウザの中で動かす（WebAssembly・1スレッド）
+- 取得元：npm（onnxruntime-web。Microsoft 公式）
+- ライセンス：MIT（`licenses/onnxruntime-web.LICENSE`）
+- ファイル：3 個
+  - `paddle/ort.wasm.min.js`  53 KB  sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8
+  - `paddle/ort-wasm-simd-threaded.mjs`  24 KB  sha384-L9olMNCg9w3FaNhr+m7EAeeiUpM5zy2Nlh6APnoogtFXjsL4ZZZRXlYhSVJc1r3j
+  - `paddle/ort-wasm-simd-threaded.wasm`  14501 KB  sha384-bQJgW/bZhNOlc9KU45Zu0dyd0EFfNpkOZjfHyH/90dkZQSBBGkFTsAJaabSyYA4Z
+
+## PaddleOCR PP-OCRv4 のモデル（@gutenye/ocr-models 1.4.2）
+- 用途：文字の場所を探す（det）・数字を読む（rec）・上下の向きを調べる（cls）と、文字の一覧
+- 取得元：npm（@gutenye/ocr-models。第三者が PaddleOCR のモデルを ONNX 形式にしたもの）
+- ライセンス：パッケージの宣言は MIT（`licenses/gutenye-ocr-models.LICENSE`）。元の PaddleOCR は Apache-2.0（`licenses/PaddleOCR.LICENSE`）
+- ファイル：4 個
+  - `paddle/ch_PP-OCRv4_det_infer.onnx`  4634 KB  sha384-OhRErVT6e+3CNz1BTZeAeIrChF1wlE9tuElao0v5TeKMLLM1gRs7L9jwrdBucpv3
+  - `paddle/ch_PP-OCRv4_rec_infer.onnx`  10569 KB  sha384-neSGC7sm4wq+Fvl0WDI86X0A3cqvxOyH4zQXAuGgRyt11E9uyPeBz44lB1hIS2jp
+  - `paddle/ch_ppocr_mobile_v2.0_cls_infer.onnx`  565 KB  sha384-n4p7rIJnestFdhuVgsXCzbn2YwikuKOfAZoLWiDxR4xfXd/nI0dCpFy4lpffmZu7
+  - `paddle/ppocr_keys_v1.txt`  26 KB  sha384-lHCaPp5mlntBakdrBLCMJ1neU91ArUiSjdMusL5eaFqf3US39VOeJajWD05oKNxg

@@ -111,7 +111,7 @@
       }
       // 12桁続き
       var re12 = /(?<!\d)(\d{12})(?!\d)/g;
-      // 4-4-4 の前の塊（受付日と番号の頭がくっついた「202612018574-4111-…」など）の中は、12桁続きとして拾わない
+      // 4-4-4 の前の塊（受付日と番号の頭がくっついた「202612010000-0000-…」など）の中は、12桁続きとして拾わない
       while ((m = re12.exec(t))) if (!inside(used, m.index)) push(m[0], m[1], li, true);
       // 12桁＋「*」（未収計算書の「12桁*」）の「*」が文字認識で「4」になったもの：
       // 13桁続きで最後が4、先頭12桁の検算が合うときだけ拾う（お客様コード 0312345670-000 のハイフン抜けなどは拾わない）
@@ -774,6 +774,84 @@
     return out;
   }
 
+  // CSV の文字列 → 行と列（"…" の中のカンマ・改行・"" に対応）
+  function parseCSV(text) {
+    var s = String(text || '').replace(/^\uFEFF/, ''), rows = [], row = [], cell = '', q = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (q) {
+        if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+        else cell += c;
+      } else if (c === '"' && cell === '') q = true;
+      else if (c === '"' && cell === '=') { q = true; cell = ''; } // このアプリが書く ="2-7" の形
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+
+  // ---------- 読み込んだ表の、元の列を残す ----------
+  // rows：表の行（セルの配列）。戻り値：{ nums:[番号（行の順）], src:{ head:[見出し], numCol: 番号の列, rows:{ 番号: 元の行 } } }
+  // 見出し：番号のある最初の行より上で、いちばん近い「2つ以上うまっている行」。無ければ「列1…」
+  function tableSource(rows, fromText) {
+    var nums = [], map = {}, first = -1, colCount = {}, width = 0;
+    (rows || []).forEach(function (row, r) {
+      var found = false;
+      (row || []).forEach(function (v, c) {
+        var t = typeof v === 'string' ? v.trim() : v;
+        var got = fromText && /^\d{7,11}$/.test(t) ? numbersFromCell(Number(t)) : numbersFromCell(t);
+        got.forEach(function (n) {
+          nums.push(n); found = true;
+          colCount[c] = (colCount[c] || 0) + 1;
+          if (!map[n]) map[n] = row.slice();
+        });
+      });
+      if (found) { if (first < 0) first = r; width = Math.max(width, row.length); }
+    });
+    var filled = function (v) { return v != null && String(v).trim() !== ''; };
+    var head = null;
+    for (var i = first - 1; i >= 0; i--) if ((rows[i] || []).filter(filled).length >= 2) { head = rows[i].map(function (v) { return v == null ? '' : String(v); }); break; }
+    var numCol = 0, best = 0;
+    Object.keys(colCount).forEach(function (c) { if (colCount[c] > best) { best = colCount[c]; numCol = Number(c); } });
+    if (head) width = Math.max(width, head.length);
+    var h = [];
+    for (var k = 0; k < width; k++) h.push(head ? (head[k] || '') : (k === numCol ? '原票No.' : '列' + (k + 1)));
+    // 空の列が右端に続くときは切る
+    var used = function (c) { return filled(head && head[c]) || Object.keys(map).some(function (n) { return filled(map[n][c]); }); };
+    while (h.length > numCol + 1 && !used(h.length - 1)) h.pop();
+    // このアプリで保存した表を読み直したときは、付け直す列を外す（同じ列が2つにならないように）
+    var drop = h.indexOf('チェック') >= 0 && h.indexOf('未読') >= 0 ? ['束-順番', '修正', '未読', 'チェック'] : [];
+    var keep = h.map(function (x, c) { return c; }).filter(function (c) { return drop.indexOf(h[c]) < 0; });
+    var pick = function (row) { return keep.map(function (c) { return row[c] == null ? '' : row[c]; }); };
+    Object.keys(map).forEach(function (n) { map[n] = pick(map[n]); });
+    return { nums: nums, src: { head: pick(h), numCol: Math.max(0, keep.indexOf(numCol)), rows: map } };
+  }
+
+  // ---------- 受付日 ----------
+  // 請求明細書の行「1001 0000-0000-0000」のように、番号のすぐ左の4桁（月日）を拾う。
+  // texts：読み取った文（読み方ごと）。戻り値：{ 番号: '1001' }（いちばん多く出た月日。同じ数で割れたら入れない）
+  function receiptDates(texts) {
+    var votes = {};
+    var re = /(^|[^0-9])((?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01]))[ |.]*([0-9]{4}) ?- ?([0-9]{4}) ?- ?([0-9]{4})/;
+    (texts || []).forEach(function (t) {
+      String(t || '').split('\n').forEach(function (line) {
+        var m = re.exec(normalizeText(line));
+        if (!m) return;
+        var n = m[3] + m[4] + m[5];
+        if (!votes[n]) votes[n] = {};
+        votes[n][m[2]] = (votes[n][m[2]] || 0) + 1;
+      });
+    });
+    var out = {};
+    Object.keys(votes).forEach(function (n) {
+      var d = Object.keys(votes[n]).sort(function (a, b) { return votes[n][b] - votes[n][a]; });
+      if (d.length === 1 || votes[n][d[0]] > votes[n][d[1]]) out[n] = d[0];
+    });
+    return out;
+  }
+
   // ---------- 一覧の行の数え方（読めずに抜けた行の見積もり） ----------
   // ys：1枚の写真の中で読めた行の位置（0〜1・上から下の昇順）。行の間隔（ピッチ）を求め、
   // となり合う2行の間が 2〜6 行ぶんあいていれば、その間に読めなかった行があるとみて位置を補う。
@@ -862,6 +940,9 @@
 
   return {
     fixInput: fixInput,
+    parseCSV: parseCSV,
+    tableSource: tableSource,
+    receiptDates: receiptDates,
     findGaps: findGaps,
     pdfLines: pdfLines,
     numbersFromPdfLines: numbersFromPdfLines,

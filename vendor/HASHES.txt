@@ -198,3 +198,13 @@ sha384-/8lT8Rpy0sk4iWEyUA0rKewXOiWu/nV0JjVCd2vMw2nlpqBsk1/6GttRwex7g/S8  tessera
 sha384-1PHRxr8cs/w6IDh6HZYHEHS+Li9cfjahWYKnioD1xvjs7wZD20qpwhD2+ZvhDmHU  tesseract-core/tesseract-core-simd-lstm.wasm.js
 sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT  xlsx/xlsx.full.min.js
 sha384-0ASr5PEWAMtTnWsn0PzKmioHVDA4+QqFiJr94io/0DCrGP6E1gRAmbO6O8y5WZW9  zxing/index.min.js
+sha384-xOBvICmztDEkIhT0HDEDlY9HWJCIElLLel+giKbCuLUapVpjWhnVEAOMYdGpTStp  licenses/onnxruntime-web.LICENSE
+sha384-AgWOA49VtgeST7/OjiXv6zq1mKDsPmK+rQA/fJeAdu97leW9oqG17jz15GGQrBG3  licenses/gutenye-ocr-models.LICENSE
+sha384-eUJCCnnG/mA8RYyCOK/L6fubrW5MWWdzF2jngtp9fO1inWpcl9vYTWRzZyJKwoLZ  licenses/PaddleOCR.LICENSE
+sha384-OhRErVT6e+3CNz1BTZeAeIrChF1wlE9tuElao0v5TeKMLLM1gRs7L9jwrdBucpv3  paddle/ch_PP-OCRv4_det_infer.onnx
+sha384-neSGC7sm4wq+Fvl0WDI86X0A3cqvxOyH4zQXAuGgRyt11E9uyPeBz44lB1hIS2jp  paddle/ch_PP-OCRv4_rec_infer.onnx
+sha384-n4p7rIJnestFdhuVgsXCzbn2YwikuKOfAZoLWiDxR4xfXd/nI0dCpFy4lpffmZu7  paddle/ch_ppocr_mobile_v2.0_cls_infer.onnx
+sha384-L9olMNCg9w3FaNhr+m7EAeeiUpM5zy2Nlh6APnoogtFXjsL4ZZZRXlYhSVJc1r3j  paddle/ort-wasm-simd-threaded.mjs
+sha384-bQJgW/bZhNOlc9KU45Zu0dyd0EFfNpkOZjfHyH/90dkZQSBBGkFTsAJaabSyYA4Z  paddle/ort-wasm-simd-threaded.wasm
+sha384-tNxIwEqSlcdvKtUte98AsccPbDKM958LBXB/+3BLS42TTihXHKTWgdqPqXI/lot8  paddle/ort.wasm.min.js
+sha384-lHCaPp5mlntBakdrBLCMJ1neU91ArUiSjdMusL5eaFqf3US39VOeJajWD05oKNxg  paddle/ppocr_keys_v1.txt
