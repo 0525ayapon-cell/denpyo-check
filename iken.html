@@ -38,16 +38,7 @@
   #count.over { color: var(--brand); font-weight: 700; }
   textarea { flex: 1 1 0; min-height: 96px; width: 100%; resize: none; border: 2px solid var(--ink); background: #fff; color: #000; padding: 10px 12px; font: inherit; font-size: 17px; line-height: 1.6; }
   textarea[readonly] { border-color: #CCC; background: #F4F4F4; }
-  fieldset { flex: none; display: grid; grid-template-columns: 1fr 1fr; height: 48px; margin: 10px 0 0; padding: 0; border: 0; }
-  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  fieldset label { position: relative; display: flex; align-items: center; justify-content: center; height: 48px; border: 2px solid var(--brand); color: var(--brand); font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: rgba(217, 0, 0, .15); }
-  fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-  fieldset label:has(input:checked) { background: var(--brand); color: #fff; }
-  fieldset label:has(input:checked) span::before { content: "✓ "; }
-  fieldset label:has(input:focus-visible) { outline: 3px solid #FFB400; outline-offset: 2px; z-index: 1; }
-  fieldset:disabled label { border-color: #CCC; color: #666; cursor: default; }
-  fieldset:disabled label:has(input:checked) { background: #CCC; color: #000; }
-  #who { flex: none; height: 40px; margin: 4px 0 0; font-size: 13px; line-height: 20px; color: #333; overflow: hidden; word-break: auto-phrase; }
+  #who { flex: none; height: 24px; margin: 8px 0 0; font-size: 13px; line-height: 20px; color: #333; overflow: hidden; word-break: auto-phrase; }
   #send { flex: none; height: 52px; margin-top: 4px; border: 2px solid var(--brand); background: var(--brand); color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
   #send:active { filter: brightness(.88); }
   #send:disabled { border-color: #CCC; background: #EEE; color: #666; cursor: default; filter: none; }
@@ -68,13 +59,8 @@
 <main>
   <div class="writehead"><label for="text">意見を書く</label><span id="count">残り 1000字</span></div>
   <textarea id="text" placeholder="困っていること、直してほしいこと、思いついたことなど" aria-describedby="count"></textarea>
-  <fieldset id="how">
-    <legend>名前の出し方</legend>
-    <label><input type="radio" name="how" id="anon" value="anon" checked><span>匿名で送る</span></label>
-    <label><input type="radio" name="how" id="named" value="named"><span>名前を出して送る</span></label>
-  </fieldset>
-  <p id="who" aria-live="polite">誰が書いたかは記録されません。</p>
-  <button type="button" id="send">送る</button>
+  <p id="who">お名前も一緒に届きます。</p>
+  <button type="button" id="send">送信</button>
   <div id="msg" role="status" aria-live="polite"></div>
 </main>
 <script>
@@ -83,7 +69,7 @@
   var MAX = 1000;
   var DRAFT = 'lpsOpinionDraft'; // 書きかけ。ログインし直しで読み直されても消えないように、このタブにだけ置く
   function $(id) { return document.getElementById(id); }
-  var text = $('text'), send = $('send'), how = $('how'), busy = false;
+  var text = $('text'), send = $('send'), busy = false;
 
   var logo = $('logoImg');
   var hide = function () { logo.style.visibility = 'hidden'; };
@@ -97,17 +83,13 @@
     var left = MAX - body().length;
     $('count').textContent = left >= 0 ? '残り ' + left + '字' : (-left) + '字多いです';
     $('count').classList.toggle('over', left < 0);
-    $('who').textContent = $('named').checked
-      ? 'お名前（登録がなければメールアドレス）も一緒に届きます。'
-      : '誰が書いたかは記録されません。';
-    send.textContent = busy ? '送っています…' : '送る';
+    send.textContent = busy ? '送っています…' : '送信';
     send.disabled = busy;
-    how.disabled = busy;
     text.readOnly = busy;
   }
   function keep() {
     try {
-      if (text.value) sessionStorage.setItem(DRAFT, JSON.stringify({ text: text.value, named: $('named').checked }));
+      if (text.value) sessionStorage.setItem(DRAFT, JSON.stringify({ text: text.value }));
       else sessionStorage.removeItem(DRAFT);
     } catch (e) {}
   }
@@ -116,11 +98,11 @@
     if (error === 'bad') return 'まだ使えません。管理者がサーバーを更新すると使えます。書いた文は残っています。';
     if (error === 'limit') return 'この端末から送れるのは1日10件までです。文をコピーしておき、明日送ってください。';
     if (error === 'full') return '今日の受付はいっぱいです。文をコピーしておき、明日送ってください。';
-    if (error === 'long') return '1000字を超えています。短くしてから「送る」を押してください。';
-    if (error === 'empty') return '意見が書かれていません。上の欄に書いてから「送る」を押してください。';
-    if (error === 'offline') return '送れませんでした。電波がありません。つながる場所で、もう一度「送る」を押してください。';
-    if (error === 'network') return '送れませんでした。つながりません。少し待って、もう一度「送る」を押してください。';
-    return '送れませんでした。サーバーのエラーです。少し待って、もう一度「送る」を押してください。';
+    if (error === 'long') return '1000字を超えています。短くしてから「送信」を押してください。';
+    if (error === 'empty') return '意見が書かれていません。上の欄に書いてから「送信」を押してください。';
+    if (error === 'offline') return '送れませんでした。電波がありません。つながる場所で、もう一度「送信」を押してください。';
+    if (error === 'network') return '送れませんでした。つながりません。少し待って、もう一度「送信」を押してください。';
+    return '送れませんでした。サーバーのエラーです。少し待って、もう一度「送信」を押してください。';
   }
   function fail(error) { busy = false; paint(); say(failText(error), 'error'); }
 
@@ -134,7 +116,7 @@
     keep();
     paint();
     say('送っています。このまま少し待ってください。', 'wait');
-    window.LPSAuth.send({ action: 'opinion', text: t, anonymous: !$('named').checked }).then(function (r) {
+    window.LPSAuth.send({ action: 'opinion', text: t, anonymous: false }).then(function (r) {
       if (r && r.ok) {
         busy = false;
         text.value = '';
@@ -149,14 +131,12 @@
   }
 
   text.addEventListener('input', function () { if ($('msg').getAttribute('data-kind')) say(''); keep(); paint(); });
-  how.addEventListener('change', function () { keep(); paint(); });
   send.addEventListener('click', submit);
 
   var d = null;
   try { d = JSON.parse(sessionStorage.getItem(DRAFT)); } catch (e) {}
   if (d && typeof d.text === 'string' && d.text) {
     text.value = d.text;
-    if (d.named) $('named').checked = true;
     say('書きかけの文が残っています。まだ送られていません。', 'wait');
   }
   paint();

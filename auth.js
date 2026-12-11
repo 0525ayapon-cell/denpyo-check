@@ -1,7 +1,7 @@
 // ログイン画面（メールに届く6桁の番号）。アプリを選ぶ画面（index.html）と各アプリの <head> で auth-config.js の次に読む。
 // 画面の題字は、そのページの <html data-app-name="…">。1回ログインすれば、同じ場所のどのページも開ける。
 // ログインでサーバーに送るのはメールアドレス・番号・端末の鍵と、登録の申請のときの名前だけ。伝票の情報は送らない。
-// 意見箱（iken.html）は window.LPSAuth.send で、本文と匿名かどうかを端末の鍵と一緒に送る。
+// 意見箱（iken.html）は window.LPSAuth.send で、本文を端末の鍵と一緒に送る。
 (function () {
   'use strict';
   var URL_ = String(window.LPS_AUTH_URL || '').trim();
@@ -128,7 +128,7 @@
 
   var HTML =
     '<div class="la-wrap">' +
-    '<div class="la-head"><img src="img/logo.png" alt=""><div><div class="la-co">株式会社リプス・ワークス</div><h1 id="laTitle">伝票チェック</h1></div></div>' +
+    '<div class="la-head"><img src="img/logo.png" alt=""><div><div class="la-co">株式会社リプス・ワークス</div><h1 id="laTitle">宅配伝票チェック</h1></div></div>' +
     '<div class="la-modes"><button type="button" id="laModeLogin" aria-pressed="true">ログイン</button><button type="button" id="laModeApply" aria-pressed="false">はじめての方</button></div>' +
     '<form id="laMailForm" novalidate>' +
     '<label for="laMail" id="laMailLabel">メールアドレス</label>' +

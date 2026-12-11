@@ -5,7 +5,7 @@
 // 新しいページにも <head> で auth-config.js と auth.js を読み込むと、同じログインがかかります。
 window.LPS_APPS = [
   {
-    name: '伝票チェック',
+    name: '宅配伝票チェック',
     desc: '伝票の番号を読んで、一覧と照らし合わせる',
     url: 'denpyo.html',
     icon:
@@ -25,7 +25,7 @@ window.LPS_APPS = [
   },
   {
     name: '意見箱',
-    desc: '困りごとや提案を送る。匿名も選べる',
+    desc: '困りごとや提案を送る',
     url: 'iken.html',
     icon:
       '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">' +
