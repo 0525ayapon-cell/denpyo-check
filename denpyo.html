@@ -523,6 +523,17 @@
   .holdpanel .holdset { display: block; margin-top: 6px; font-size: 14px; }
   .holdpanel p { margin: 12px 0 0; }
 
+  /* ===== 保存（下に留める）と「保存しますか」 ===== */
+  .savebar { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--rule); }
+  .savebar .btn { flex: none; width: 9em; min-height: 48px; }
+  .savenote { font-size: 14px; font-weight: 700; color: var(--brand); }
+  .holdpanel .hpbox { height: max-content; padding-bottom: 0; }
+  .saveask { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .sabox { width: 100%; max-width: 380px; background: #fff; border-top: 6px solid var(--brand); padding: 18px 16px 16px; }
+  .sabox p { margin: 0 0 14px; font-family: var(--mincho); font-size: 19px; font-weight: 700; text-align: center; }
+  .sabtns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sabtns .btn { min-height: 52px; font-size: 17px; }
+
   @media (max-width: 959px) {
     .bar .company { font-size: 11px; }  /* どのタブでも社名が切れない大きさに */
     .bar h1 { font-size: 18px; }
@@ -628,6 +639,7 @@
         <p><button class="btn small" id="holdFromSet" type="button">あり・なしの表示時間を変える</button></p>
         <label class="holdset">作れる一覧の数（上限） <input type="number" id="optMaxLists" min="1" max="30" step="1" value="10" inputmode="numeric"> 個</label>
         <label class="holdset">「読めなかった」の記録を残す数 <input type="number" id="optMaxUnread" min="0" max="200" step="1" value="30" inputmode="numeric"> 件</label>
+        <div class="savebar"><span class="savenote" id="setNote" role="status">まだ保存していません</span><button class="btn primary" id="setSave" type="button" disabled>保存</button></div>
       </details>
       <p class="note">読み取った番号はこの端末の中だけで扱い、外へは送りません。読み取り用の部品もこのページと同じ場所に置いてあり、インターネットのほかの場所にはつなぎません。</p>
       </div>
@@ -761,7 +773,19 @@
       <div class="secs" data-for="optHoldNg"><button type="button" data-sec="0.5">0.5秒</button><button type="button" data-sec="1">1秒</button><button type="button" data-sec="2">2秒</button><button type="button" data-sec="3">3秒</button><button type="button" data-sec="5">5秒</button><button type="button" data-sec="10">10秒</button></div>
       <label class="holdset">ほかの秒数 <input type="number" id="optHoldNg" min="0" max="30" step="0.5" value="1" inputmode="decimal"> 秒</label>
     </fieldset>
-    <p class="muted small">カメラで読んだ結果を、この秒数だけ止めて見せます（その間は次を読みません）。「次へ」か画面を押すと、すぐ次を読みます。</p>
+    <p class="muted small">カメラで読んだ結果を、この秒数だけ止めて見せます（その間は次を読みません）。秒数は、結果が画面に出てから（読み上げがオンのときは読み終わってから）数えます。「次へ」か画面を押すと、すぐ次を読みます。</p>
+    <div class="savebar"><span class="savenote" id="holdNote" role="status">まだ保存していません</span><button class="btn primary" id="holdSave" type="button" disabled>保存</button></div>
+  </div>
+</div>
+
+<!-- 保存せずに閉じようとしたとき -->
+<div class="saveask" id="saveAsk" role="alertdialog" aria-modal="true" aria-labelledby="saveAskMsg" hidden>
+  <div class="sabox">
+    <p id="saveAskMsg"></p>
+    <div class="sabtns">
+      <button class="btn primary" id="saveYes" type="button">保存する</button>
+      <button class="btn" id="saveNo" type="button">保存しない</button>
+    </div>
   </div>
 </div>
 
@@ -890,31 +914,93 @@
   $('optMaxLists').value = settings.maxLists; $('optMaxUnread').value = settings.maxUnread;
   var canSpeak = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
   $('optSpeakRow').hidden = !canSpeak; // 読み上げが使えない機種では出さない（何もしない）
-  ['optCheck', 'optOcr', 'optSound', 'optSpeak', 'optStill', 'optHoldOk', 'optHoldNg', 'optMaxLists', 'optMaxUnread'].forEach(function (id) {
+  // 設定は「保存」を押すまで変えない。入力欄は下書きで、使うのは保存した値（settings）だけ
+  var SET_KEYS = { optCheck: 'check', optOcr: 'ocr', optSound: 'sound', optSpeak: 'speak', optStill: 'still', optMaxLists: 'maxLists', optMaxUnread: 'maxUnread', optHoldOk: 'holdOk', optHoldNg: 'holdNg' };
+  var SET_IDS = ['optCheck', 'optOcr', 'optSound', 'optSpeak', 'optStill', 'optMaxLists', 'optMaxUnread']; // 「写真・設定」の中
+  var HOLD_IDS = ['optHoldOk', 'optHoldNg']; // 「表示時間」の画面の中
+  function draftValue(id) {
+    var el = $(id);
+    if (el.type === 'checkbox') return el.checked;
+    if (id === 'optHoldOk') return secOr(el.value, settings.holdOk);
+    if (id === 'optHoldNg') return secOr(el.value, settings.holdNg);
+    if (id === 'optMaxLists') return intOr(el.value, settings.maxLists, 1, 30);
+    return intOr(el.value, settings.maxUnread, 0, 200);
+  }
+  function isDirty(ids) { return ids.some(function (id) { return draftValue(id) !== settings[SET_KEYS[id]]; }); }
+  function fillForm(ids) { // 保存した値に戻す
+    ids.forEach(function (id) { var el = $(id); if (el.type === 'checkbox') el.checked = !!settings[SET_KEYS[id]]; else el.value = settings[SET_KEYS[id]]; });
+    paintDirty();
+  }
+  function saveForm(ids) {
+    var next = Object.assign({}, settings);
+    ids.forEach(function (id) { next[SET_KEYS[id]] = draftValue(id); });
+    settings = next;
+    var ok = store.set('settings', settings);
+    fillForm(ids);
+    if (typeof renderLists === 'function' && typeof lsMeta !== 'undefined') renderLists();
+    if (!settings.speak) stopSpeaking();
+    toast(ok ? '保存しました' : '保存できませんでした。端末の空き容量を確かめてください');
+  }
+  // 保存ボタンと「まだ保存していません」の表示（場所は変えず、見え方と押せるかだけ変える）
+  function paintDirty() {
+    [[SET_IDS, 'setSave', 'setNote'], [HOLD_IDS, 'holdSave', 'holdNote']].forEach(function (x) {
+      var d = isDirty(x[0]);
+      $(x[1]).disabled = !d;
+      $(x[2]).style.visibility = d ? 'visible' : 'hidden';
+    });
+    if (typeof paintSecs === 'function') paintSecs();
+  }
+  SET_IDS.concat(HOLD_IDS).forEach(function (id) {
+    $(id).addEventListener('input', paintDirty);
     $(id).addEventListener('change', function () {
-      settings = { check: $('optCheck').checked, ocr: $('optOcr').checked, sound: $('optSound').checked, speak: $('optSpeak').checked,
-        holdOk: secOr($('optHoldOk').value, 5), holdNg: secOr($('optHoldNg').value, 1),
-        maxLists: intOr($('optMaxLists').value, 10, 1, 30), maxUnread: intOr($('optMaxUnread').value, 30, 0, 200), still: $('optStill').checked, fast: settings.fast, col: settings.col, ai: settings.ai };
-      $('optHoldOk').value = settings.holdOk; $('optHoldNg').value = settings.holdNg;
-      $('optMaxLists').value = settings.maxLists; $('optMaxUnread').value = settings.maxUnread;
-      if (typeof renderLists === 'function' && typeof lsMeta !== 'undefined') renderLists();
-      if (!settings.speak && canSpeak) try { window.speechSynthesis.cancel(); } catch (e) {}
-      store.set('settings', settings);
-      if (id === 'optHoldOk' || id === 'optHoldNg') paintSecs();
+      if ($(id).type !== 'checkbox') $(id).value = draftValue(id); // 範囲の外の数は、今の保存値に戻して見せる
+      paintDirty();
     });
   });
+
+  // 「保存しますか」を画面の中で聞く。yes / no のどちらかを押すまで、ほかは押せない
+  var saveAsk = null;
+  function askSave(msg, noLabel, onYes, onNo) {
+    saveAsk = { yes: onYes, no: onNo };
+    $('saveAskMsg').textContent = msg; $('saveNo').textContent = noLabel;
+    $('saveAsk').hidden = false; $('saveYes').focus();
+  }
+  function answerSave(key) {
+    var a = saveAsk; saveAsk = null; $('saveAsk').hidden = true;
+    if (a) a[key]();
+  }
+  $('saveYes').addEventListener('click', function () { answerSave('yes'); });
+  $('saveNo').addEventListener('click', function () { answerSave('no'); });
+  // 変更があれば聞いてから then へ。無ければそのまま then へ
+  function guardForm(ids, msg, then) {
+    if (!isDirty(ids)) { fillForm(ids); then(); return; }
+    askSave(msg, '保存しない', function () { saveForm(ids); then(); }, function () { fillForm(ids); then(); });
+  }
+  function guardSettings(then) { guardForm(SET_IDS, '設定の変更を保存しますか', then); }
+  function guardHold(then) { guardForm(HOLD_IDS, '表示時間の変更を保存しますか', then); }
+  // 画面を離れる前：表示時間 → 設定 → 一覧の編集 の順に、変更があるものだけ聞く
+  function leaveGuard(leavingList, then) {
+    guardHold(function () {
+      guardSettings(function () {
+        if (leavingList) guardList(then); else then();
+      });
+    });
+  }
 
   // ---------- 画面の切り替え ----------
   var tabs = document.querySelectorAll('.tabs button');
   tabs.forEach(function (b) {
     b.addEventListener('click', function () {
-      tabs.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); $(x.dataset.tab).hidden = x !== b; });
-      document.body.classList.toggle('tab-scan', b.dataset.tab === 'p-scan');
-      closeMore();
-      closeHoldPanel();
-      if (b.dataset.tab !== 'p-list') setListEdit(false);
-      window.scrollTo(0, 0);
-      placeGuide();
+      var leavingList = b.dataset.tab !== 'p-list';
+      leaveGuard(leavingList, function () {
+        tabs.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); $(x.dataset.tab).hidden = x !== b; });
+        document.body.classList.toggle('tab-scan', b.dataset.tab === 'p-scan');
+        closeMore();
+        closeHoldPanel();
+        if (leavingList) setListEdit(false);
+        window.scrollTo(0, 0);
+        placeGuide();
+      });
     });
   });
 
@@ -928,9 +1014,15 @@
   function openMore(msg) { $('more').classList.add('open'); $('moreBtn').setAttribute('aria-expanded', 'true'); $('moreMsg').textContent = msg || ''; $('moreMsg').hidden = !msg; }
   function closeMore() { $('more').classList.remove('open'); $('moreBtn').setAttribute('aria-expanded', 'false'); }
   $('moreBtn').addEventListener('click', function () { openMore(''); });
-  $('moreClose').addEventListener('click', closeMore);
-  ['shootFile', 'imageFile', 'videoFile'].forEach(function (id) { $(id).addEventListener('change', closeMore); });
-  $('manualForm').addEventListener('submit', closeMore);
+  $('moreClose').addEventListener('click', function () { guardSettings(closeMore); });
+  // 写真を選んだ・番号を入れたときは先に閉じて読み、保存していない設定があれば聞く
+  function closeMoreAndAsk() {
+    if (!$('more').classList.contains('open')) return;
+    closeMore(); guardSettings(function () {});
+  }
+  ['shootFile', 'imageFile', 'videoFile'].forEach(function (id) { $(id).addEventListener('change', closeMoreAndAsk); });
+  $('manualForm').addEventListener('submit', closeMoreAndAsk);
+  $('setSave').addEventListener('click', function () { saveForm(SET_IDS); });
   function isNarrow() { return window.matchMedia('(max-width: 959px)').matches; }
   // 「表示時間」：あり・なしを何秒見せるか。大きいボタンで選ぶ（細かい値は下の欄）。保存先は今までと同じ設定
   function paintSecs() {
@@ -938,22 +1030,29 @@
       b.setAttribute('aria-pressed', parseFloat($(b.parentNode.getAttribute('data-for')).value) === parseFloat(b.getAttribute('data-sec')) ? 'true' : 'false');
     });
   }
-  function openHoldPanel() { paintSecs(); $('holdPanel').hidden = false; $('holdClose').focus(); }
+  function openHoldPanel() { fillForm(HOLD_IDS); $('holdPanel').hidden = false; $('holdClose').focus(); }
   function closeHoldPanel() { $('holdPanel').hidden = true; }
+  function askCloseHold() { guardHold(function () { closeHoldPanel(); $('holdBtn').focus(); }); }
   $('holdBtn').addEventListener('click', openHoldPanel);
-  $('holdFromSet').addEventListener('click', function () { closeMore(); openHoldPanel(); });
-  $('holdClose').addEventListener('click', function () { closeHoldPanel(); $('holdBtn').focus(); });
+  $('holdFromSet').addEventListener('click', function () { guardSettings(function () { closeMore(); openHoldPanel(); }); });
+  $('holdClose').addEventListener('click', askCloseHold);
+  $('holdSave').addEventListener('click', function () { saveForm(HOLD_IDS); closeHoldPanel(); $('holdBtn').focus(); });
   $('holdPanel').addEventListener('click', function (e) {
-    if (e.target === $('holdPanel')) return closeHoldPanel(); // まわりの暗いところを押したら閉じる
+    if (e.target === $('holdPanel')) return askCloseHold(); // まわりの暗いところを押したら閉じる
     var b = e.target.closest ? e.target.closest('.secs button') : null;
     if (!b) return;
     var input = $(b.parentNode.getAttribute('data-for'));
     input.value = b.getAttribute('data-sec');
     input.dispatchEvent(new Event('change'));
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeHoldPanel(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('holdPanel').hidden && !saveAsk) askCloseHold(); });
+  paintDirty();
   // 「戻る」：アプリを選ぶ画面へ。カメラは止めてから移る（ブラウザの戻るで離れたときも止める）
-  $('backBtn').addEventListener('click', function () { if (running) stopAll(); });
+  $('backBtn').addEventListener('click', function (e) {
+    if (!isDirty(HOLD_IDS) && !isDirty(SET_IDS) && !listChanged()) { if (running) stopAll(); return; }
+    e.preventDefault();
+    leaveGuard(true, function () { if (running) stopAll(); location.href = 'index.html'; });
+  });
   window.addEventListener('pagehide', function () { if (running) stopAll(); });
 
   var toastTimer;
@@ -1009,13 +1108,38 @@
     lastSpoken = text;
     if (!canSpeak || !settings.speak || !text) return;
     try {
-      window.speechSynthesis.cancel();
+      stopSpeaking();
       var u = new SpeechSynthesisUtterance(text);
       u.lang = 'ja-JP'; u.rate = 1.05;
       if (jaVoice) u.voice = jaVoice;
+      var t = newTalk(u, text);
       window.speechSynthesis.speak(u);
+      talking = t;
     } catch (e) {}
   }
+  // 読み終わりを待てるようにする。合図が来ない端末のために上限を置く：
+  // 話し始めの合図が SPEAK_START_MS 以内に来なければ待たない。始まったら、文の長さに応じた時間（最長20秒）で打ち切る
+  var SPEAK_START_MS = 2500;
+  var talking = null; // { done, wait: [読み終わったら呼ぶもの], finish }
+  function newTalk(u, text) {
+    var t = { u: u, done: false, wait: [], timer: null };
+    t.finish = function () {
+      if (t.done) return;
+      t.done = true; clearTimeout(t.timer);
+      t.wait.splice(0).forEach(function (f) { f(); });
+    };
+    t.timer = setTimeout(t.finish, SPEAK_START_MS);
+    u.onstart = function () { if (t.done) return; clearTimeout(t.timer); t.timer = setTimeout(t.finish, Math.min(20000, 2500 + text.length * 350)); };
+    u.onend = u.onerror = t.finish;
+    return t;
+  }
+  function stopSpeaking() {
+    if (!canSpeak) return;
+    var t = talking; talking = null;
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    if (t) t.finish();
+  }
+  function whenSpoken(f) { if (!talking || talking.done) f(); else talking.wait.push(f); }
 
   // 1枚の写真に番号がいくつもある（計算書など）ときは、置き場所をまとめて出して続けて読む
   var multi = null;
@@ -1098,21 +1222,38 @@
 
   // ---------- 結果を止めて見せる（カメラで読んでいるときだけ） ----------
   // あり・要確認は settings.holdOk 秒、なしは settings.holdNg 秒（読み取り済みも同じ分け方）。その間は次を読まない。映像の上の札も同じ長さ。
+  // 秒数は、判定が実際に画面に出てから数える。読み上げがオンなら、読み終わってから数える（waiting の間はまだ数えていない）。
   // 「次へ」か判定・映像を押すとすぐ次へ。「番号を直す」の間は、直し終わるまで止めたまま。
   var hold = null, holdTimer = null;
-  function isHeld() { return !!hold && (hold.editing || Date.now() < hold.until); }
-  // 映像の上の「あり／なし」の札を、設定した秒数だけ出す
+  var countSeq = 0; // 新しい結果が出たら、前の結果の数え始めは捨てる
+  function isHeld() { return !!hold && (hold.editing || hold.waiting || Date.now() < hold.until); }
+  // 画面が描かれた後に f を呼ぶ（2コマ待つ）。画面が裏にあって描かれないときは3秒で呼ぶ
+  function afterPainted(f) {
+    var done = false;
+    var go = function () { if (!done) { done = true; f(); } };
+    requestAnimationFrame(function () { requestAnimationFrame(go); });
+    setTimeout(go, 3000);
+  }
+  // 映像の上の「あり／なし」の札を、画面に出て（読み終わって）から sec 秒出す。止める時間も同じときに数え始める
   function showBadgeFor(sec) {
-    clearTimeout(badgeTimer); badgeTimer = setTimeout(function () { $('vBadge').hidden = true; }, sec * 1000);
+    clearTimeout(badgeTimer);
+    var seq = ++countSeq;
+    afterPainted(function () {
+      whenSpoken(function () {
+        if (seq !== countSeq) return;
+        badgeTimer = setTimeout(function () { $('vBadge').hidden = true; }, sec * 1000);
+        if (hold && hold.waiting && !hold.editing) { hold.waiting = false; hold.until = Date.now() + hold.ms; tickHold(); }
+      });
+    });
   }
   function startHold(kind) {
     if (running !== 'camera') return;
     var sec = kind === 'ng' ? settings.holdNg : settings.holdOk;
-    showBadgeFor(sec); // 止める時間を数え直したら、札も同じ時間にする
-    if (!(sec > 0)) { endHold(); return; }
-    hold = { kind: kind, ms: sec * 1000, until: Date.now() + sec * 1000, editing: false, t0: Date.now() };
+    if (!(sec > 0)) { showBadgeFor(0); endHold(true); return; }
+    hold = { kind: kind, ms: sec * 1000, until: 0, waiting: true, editing: false };
     $('hold').hidden = false; $('nextBtn').hidden = false;
     tickHold();
+    showBadgeFor(sec);
   }
   function tickHold() {
     clearTimeout(holdTimer);
@@ -1122,18 +1263,22 @@
       $('holdTxt').textContent = '番号を直しています（直し終わるまで次を読みません）';
       return;
     }
-    var left = hold.until - Date.now();
-    if (left <= 0) { endHold(); return; }
+    var left = hold.waiting ? hold.ms : hold.until - Date.now();
+    if (left <= 0) {
+      if (lastShown) shownAt[lastShown.n] = Date.now(); // 読み上げのぶん長く止めても、映したままの同じ伝票を出し直さない
+      endHold(); return;
+    }
     $('holdBar').style.transform = 'scaleX(' + (left / hold.ms).toFixed(3) + ')';
     $('holdTxt').textContent = 'あと ' + Math.ceil(left / 1000) + ' 秒で次を読みます（「次へ」ですぐ）';
-    holdTimer = setTimeout(tickHold, 100);
+    if (!hold.waiting) holdTimer = setTimeout(tickHold, 100);
   }
-  function endHold() {
+  // keepBadge：0秒の設定で止めないとき（札は showBadgeFor が消す）
+  function endHold(keepBadge) {
     clearTimeout(holdTimer);
     var was = !!hold;
     hold = null;
     $('hold').hidden = true; $('nextBtn').hidden = true;
-    if (was) { clearTimeout(badgeTimer); $('vBadge').hidden = true; } // 「次へ」で札も消す
+    if (was && !keepBadge) { countSeq++; clearTimeout(badgeTimer); $('vBadge').hidden = true; } // 「次へ」で札も消す
     if (was && running === 'camera') { barVoter.reset(); ocrVoter.reset(); setState('次の伝票を映してください'); }
   }
   function skipHold() { if (hold && !hold.editing) endHold(); }
@@ -1304,10 +1449,43 @@
     on = !!on;
     if (on === listEdit) return;
     listEdit = on;
-    if (!on) { if (editor && editor.where === 'list') closeEditor(false); closeNameForm(); }
+    if (!on) { if (editor && editor.where === 'list') closeEditor(false); closeNameForm(); editSnap = null; }
+    else takeEditSnap();
     renderList();
   }
-  $('listEditBtn').addEventListener('click', function () { setListEdit(!listEdit); });
+  // 「編集」を始めた時の一覧を覚えておき、終わるときに変わっていたら「保存する／元に戻す」を聞く。
+  // 直した内容はその都度この端末に書いている（途中でアプリが閉じても消えない）。「元に戻す」で始めた時の形にする
+  var editSnap = null;
+  function copyFix(fix) { return fix.map(function (x) { return x ? Object.assign({}, x) : null; }); }
+  function editKey() {
+    return JSON.stringify([list, listFix.map(function (x) { if (!x) return null; var y = Object.assign({}, x); delete y.img; return y; }), listSrc, lsNameOf(lsMeta.active)]);
+  }
+  function takeEditSnap() {
+    editSnap = { id: lsMeta.active, key: editKey(), list: list.slice(), fix: copyFix(listFix), src: listSrc, name: lsNameOf(lsMeta.active), undo: undoStack.slice() };
+  }
+  function listChanged() { return !!(listEdit && editSnap && editSnap.id === lsMeta.active && editKey() !== editSnap.key); }
+  function revertEdit() {
+    var s = editSnap;
+    closeEditor(false); closeNameForm();
+    list = s.list.slice(); listFix = copyFix(s.fix); listSrc = s.src;
+    lsMeta.items.forEach(function (x) { if (x.id === s.id) x.name = s.name; });
+    saveMeta();
+    undoStack = s.undo.slice();
+    $('capNote').hidden = true;
+    commitList(); renderLists(); updateUndo();
+    toast('編集を始める前の一覧に戻しました');
+  }
+  // 変更があれば聞いてから then へ。無ければそのまま then へ
+  function guardList(then) {
+    if (!listChanged()) { then(); return; }
+    closeEditor(false); closeNameForm();
+    askSave('変更を保存しますか', '元に戻す',
+      function () { takeEditSnap(); toast('保存しました'); then(); },
+      function () { revertEdit(); takeEditSnap(); then(); });
+  }
+  $('listEditBtn').addEventListener('click', function () {
+    if (listEdit) guardList(function () { setListEdit(false); }); else setListEdit(true);
+  });
   function renderList() {
     if (editor && editor.where === 'list') { listDirty = true; renderBundles(); return; }
     listDirty = false;
@@ -1626,9 +1804,16 @@
       var at = paintVerdict(d, 'fixed', '手で直しました' + (C.checkDigitOk(d) ? '' : '（要確認：最後の1桁の検算が合いません）'));
       if (at) speak(C.bundleSpeech(posOf[d]));
       beep(!!listIndex[d]);
+      // 直した番号の「あり／なし」の秒数にする（数え始めは、画面に出て読み終わってから）
+      if (wasHeld && hold) {
+        var sec = listIndex[d] ? settings.holdOk : settings.holdNg;
+        if (sec > 0) { hold.ms = sec * 1000; tickHold(); } else endHold();
+      }
     }, function (saved) {
       // 直し終わったら（保存・やめる）、止める時間を数え直す
-      if (wasHeld && hold) { hold.editing = false; var sec = saved ? (listIndex[lastShown.n] ? settings.holdOk : settings.holdNg) : hold.ms / 1000; hold.ms = sec * 1000; hold.until = Date.now() + hold.ms; tickHold(); }
+      if (!wasHeld || !hold) return;
+      hold.editing = false; hold.waiting = true; tickHold();
+      if (!saved) { $('vBadge').hidden = false; showBadgeFor(hold.ms / 1000); } // 保存のときは、直した結果を出す側が数え始める
     });
   });
   renderList(); renderHistory(); updateUndo();
@@ -1787,6 +1972,7 @@
       store.set('history', history);
       $('vTools').hidden = true;
       commitList(); updateUndo(); toast('すべて消しました');
+      if (listEdit) takeEditSnap(); // 確かめてから消したものは、編集の「元に戻す」の対象にしない
     });
   });
 
@@ -1851,6 +2037,7 @@
     store.del('L.' + id);
     applyState(st);
     renderLists(); toast('一覧「' + lsNameOf(id) + '」に切り替えました');
+    if (listEdit) takeEditSnap();
   }
   function freshId() { lsMeta.seq = (lsMeta.seq || lsMeta.items.length) + 1; return 'l' + lsMeta.seq + '_' + Date.now().toString(36); }
   function newList(name, st) {
@@ -1868,7 +2055,8 @@
     $('lsNameForm').hidden = false; $('lsNameIn').focus(); try { $('lsNameIn').select(); } catch (e) {}
   }
   function closeNameForm() { nameMode = null; $('lsNameForm').hidden = true; }
-  $('lsSel').addEventListener('change', function () { switchList($('lsSel').value); });
+  // 一覧を替えるときも、編集で変えたものがあれば先に聞く
+  $('lsSel').addEventListener('change', function () { var id = $('lsSel').value; guardList(function () { switchList(id); }); });
   $('lsNew').addEventListener('click', function () { if (lsMeta.items.length >= settings.maxLists) { toast('作れる一覧は ' + settings.maxLists + ' 個までです（「読み取りの設定」で変えられます）'); return; } openNameForm('new'); });
   $('lsRename').addEventListener('click', function () { openNameForm('rename'); });
   $('lsNameNo').addEventListener('click', closeNameForm);
@@ -1881,15 +2069,19 @@
       lsMeta.items.forEach(function (x) { if (x.id === lsMeta.active) x.name = name; });
       saveMeta(); renderLists(); toast('名前を「' + name + '」にしました');
     } else {
-      var id = newList(name, { list: [], listFix: [], history: [] });
-      if (id) switchList(id);
+      guardList(function () {
+        var id = newList(name, { list: [], listFix: [], history: [] });
+        if (id) switchList(id);
+      });
     }
   });
   $('lsDup').addEventListener('click', function () {
-    var name = lsNameOf(lsMeta.active) + ' のコピー';
-    var st = JSON.parse(JSON.stringify(snapshot()));
-    var id = newList(name.slice(0, 30), st);
-    if (id) switchList(id);
+    guardList(function () {
+      var name = lsNameOf(lsMeta.active) + ' のコピー';
+      var st = JSON.parse(JSON.stringify(snapshot()));
+      var id = newList(name.slice(0, 30), st);
+      if (id) switchList(id);
+    });
   });
   $('lsDel').addEventListener('click', function () {
     if (lsMeta.items.length <= 1) return;
@@ -1900,6 +2092,7 @@
       lsMeta.active = lsMeta.items[0].id; saveMeta();
       var st = store.get('L.' + lsMeta.active, null); store.del('L.' + lsMeta.active);
       applyState(st); renderLists(); toast('一覧「' + nm + '」を消しました');
+      if (listEdit) takeEditSnap();
     });
   });
   renderLists();
@@ -3427,7 +3620,7 @@
     get lists() { return JSON.parse(JSON.stringify(lsMeta)); },
     get camBund() { var b = $('camBund'); return { bundle: b.dataset.bundle, name: $('cbName').textContent, cells: [].map.call($('cbCells').children, function (i) { return { t: i.textContent, cls: i.className }; }), state: $('cbState').textContent, miss: $('cbMiss').textContent }; },
     get undoCount() { return undoStack.length; },
-    get hold() { return hold ? { kind: hold.kind, ms: hold.ms, left: Math.max(0, hold.until - Date.now()), editing: hold.editing, shown: !$('hold').hidden } : null; },
+    get hold() { return hold ? { kind: hold.kind, ms: hold.ms, left: hold.waiting ? hold.ms : Math.max(0, hold.until - Date.now()), waiting: hold.waiting, editing: hold.editing, shown: !$('hold').hidden } : null; },
     get settings() { return settings; },
     get cam() { return Object.assign({ saved: store.get('cam', null), flipVisible: !$('flipBtn').hidden, mirrorClass: $('viewer').classList.contains('mirror'), videoTransform: getComputedStyle(video).transform }, camInfo); },
     ocrPhoto: function (img, mode) { return ocrPhoto(img, mode); }
