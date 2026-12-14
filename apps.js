@@ -3,6 +3,12 @@
 //   name：アプリ名　desc：一言の説明　url：同じフォルダのページ
 //   icon：インラインの SVG（viewBox="0 0 96 96"。色は会社の赤 #D90000・黒 #222・白）
 // 新しいページにも <head> で auth-config.js と auth.js を読み込むと、同じログインがかかります。
+// 「開発中」の絵（工具と時計）
+var SOON_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M14.500 3.500a5 5 0 0 0-5 6.600L3 16.600a2 2 0 0 0 2.900 2.900l6.500-6.500"/><path d="M14.500 3.500l-.5 3.500 2.500 2 3.200-1a5 5 0 0 1-1.200 2.300"/>' +
+  '<circle cx="17" cy="17" r="5"/><path d="M17 14.500V17l1.800 1.200"/></svg>';
+
 window.LPS_APPS = [
   {
     name: '宅配伝票チェック',
@@ -40,6 +46,6 @@ window.LPS_APPS = [
       '</svg>'
   },
   // まだ無いアプリの場所（増やせることが分かるように置いている）
-  { name: '開発中', soon: true },
-  { name: '開発中', soon: true }
+  { name: '開発中', soon: true, icon: SOON_ICON },
+  { name: '開発中', soon: true, icon: SOON_ICON }
 ];

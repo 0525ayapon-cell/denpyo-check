@@ -6,6 +6,20 @@
 // 意見箱・マイページ・管理者画面は window.LPSAuth.send で、端末の鍵を付けて送る。
 (function () {
   'use strict';
+  // 会社のマークを続けて2回触れたら、アプリを選ぶ画面へ。各画面の「戻る」があれば、それを通す（保存の確認を飛ばさない）
+  var logoAt = 0;
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('.logo')) return;
+    var now = Date.now();
+    if (now - logoAt > 700) { logoAt = now; return; }
+    logoAt = 0;
+    var back = document.getElementById('backBtn');
+    if (back) back.click();
+  });
+  var logoStyle = document.createElement('style');
+  logoStyle.textContent = '.logo { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }';
+  (document.head || document.documentElement).appendChild(logoStyle);
+
   var URL_ = String(window.LPS_AUTH_URL || '').trim();
   if (!URL_) return; // 設定前はログインを求めない
 
@@ -315,8 +329,15 @@
       var now = applied();
       if (!r || r.ok !== true || !r.state || !now || now.email !== a.email) return;
       now.state = r.state;
+      // 承認されたら、ログインの画面へ自動で移る（移るのは1回だけ。そのあと「はじめての方」に戻れる）
+      var move = r.state === 'approved' && !now.moved && screen === 'login' && mode === 'apply' && !busy;
+      if (move) now.moved = true;
       write(APPLY, now);
-      if (screen === 'login') paint();
+      if (screen !== 'login') return;
+      if (!move) { paint(); return; }
+      $('laMail').value = now.email;
+      setMode('login');
+      say('承認されました。「番号を送る」を押して、届いた番号を入れてください。', 'ok');
     }, function () {});
   }
 
@@ -678,6 +699,8 @@
     else if (screen === 'week') recheck(true);
     else if (screen === 'login' && mode === 'apply') askStatus();
   });
+  // 申請した状態を開いている間は、承認されたかを20秒ごとに聞く
+  setInterval(function () { if (screen === 'login' && mode === 'apply' && document.visibilityState === 'visible') askStatus(); }, 20000);
   setInterval(function () { if (!locked) { if (blocked(session())) applyWeek(); else recheck(false); } }, 60000);
   // 別のタブでログインした・無効になったときに合わせる
   window.addEventListener('storage', function (e) {

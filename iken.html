@@ -9,49 +9,56 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <title>意見箱｜リプス・ワークス</title>
-<link rel="stylesheet" href="common.css?v=1">
+<link rel="stylesheet" href="common.css?v=2">
 <style>
   * { box-sizing: border-box; border-radius: 0; }
-  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; min-height: 480px; display: flex; flex-direction: column; }
-  .bar { flex: none; }
-  .redband { flex: none; }
-  nav { flex: none; display: flex; height: 41px; border-bottom: 1px solid var(--rule); }
+  [hidden] { display: none !important; }
+  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
 
   /* 上から順に固定の高さ。書く欄だけが画面の残りを使う（中身では大きさが変わらない） */
-  main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
-  .writehead { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 28px; }
+  main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 640px; margin: 0 auto; padding: 12px 15px 8px; }
+  .writehead { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; height: 30px; }
   label[for="text"] { font-family: var(--mincho); font-size: 18px; font-weight: 700; white-space: nowrap; }
-  #count { font-size: 14px; color: #555; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #count { font-size: 14px; color: #333; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #count.over { color: var(--brand); font-weight: 700; }
-  textarea { flex: 1 1 0; min-height: 96px; width: 100%; resize: none; border: 2px solid var(--ink); background: #fff; color: #000; padding: 10px 12px; font: inherit; font-size: 17px; line-height: 1.6; }
+  textarea { flex: 1 0 96px; min-height: 96px; width: 100%; resize: none; border: 2px solid var(--ink); background: #fff; color: #000; padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.6; }
   textarea[readonly] { border-color: #CCC; background: #F4F4F4; }
-  #who { flex: none; height: 24px; margin: 8px 0 0; font-size: 13px; line-height: 20px; color: #333; overflow: hidden; word-break: auto-phrase; }
-  #send { flex: none; height: 52px; margin-top: 4px; border: 2px solid var(--brand); background: var(--brand); color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
-  #send:active { filter: brightness(.88); }
-  #send:disabled { border-color: #CCC; background: #EEE; color: #666; cursor: default; filter: none; }
-  #msg { flex: none; height: 78px; margin-top: 8px; padding: 6px 10px; border-left: 4px solid transparent; font-size: 14px; line-height: 22px; overflow: hidden; }
+  /* 注意書きと、送った結果は同じ場所（出ても何も動かない） */
+  .noteline { flex: none; position: relative; height: 38px; }
+  #who { margin: 0; font-size: 11px; line-height: 38px; color: #222; white-space: nowrap; overflow: hidden; }
+  #msg { position: absolute; inset: 2px 0; padding: 0 8px; border-left: 4px solid transparent; font-size: 12px; line-height: 17px; overflow: hidden; background: #fff; }
+  #msg:empty { visibility: hidden; }
   #msg[data-kind="wait"] { border-left-color: #888; background: #F4F4F4; }
   #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
   #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
-  textarea:focus-visible, #send:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
-
-  /* ===== 写真3枠と、下にまとめた操作（試作） ===== */
-  .slots { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; height: 88px; margin-top: 8px; }
-  .slot { position: relative; height: 88px; overflow: hidden; border: 2px dashed var(--ink); background: #F4F4F4; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #555; }
+  .slots { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; height: 82px; }
+  .slot { position: relative; height: 82px; overflow: hidden; border: 2px dashed var(--ink); border-radius: 4px; background: #F4F4F4; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #111; }
   .slot.filled { border-style: solid; background: #000; }
   .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .slot button { position: absolute; top: 0; right: 0; width: 36px; height: 36px; padding: 0; border: 2px solid #fff; background: var(--brand); color: #fff; font: 700 20px/1 var(--font); cursor: pointer; }
-  .divider { flex: none; height: 4px; margin: 10px -16px 0; background: var(--brand); }
-  .picks { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-  .picks label { display: flex; align-items: center; justify-content: center; height: 52px; border: 2px solid var(--ink); font-size: 16px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .divider { flex: none; height: 4px; margin: 14px -15px 0; background: var(--brand); }
+  .picks { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+  .picks label { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border: 2px solid var(--ink); font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .picks svg { width: 19px; height: 19px; flex: none; }
   .picks label.off { border-color: #CCC; color: #999; background: #F4F4F4; }
   .picks input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  #send { height: 60px; margin-top: 8px; font-size: 21px; }
-  #who { height: 40px; margin-top: 4px; font-size: 12.5px; }
-  #msg { height: 54px; margin-top: 2px; font-size: 13.5px; line-height: 17px; padding: 2px 10px; }
-  nav { height: auto; border-bottom: 0; border-top: 2px solid var(--ink); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
-  nav .back { flex: 1; height: 48px; border: 2px solid var(--brand); color: var(--brand); font-size: 17px; }
-  main { padding-bottom: 4px; }
+  #send { flex: none; height: 48px; margin-top: 8px; border: 2px solid var(--brand); background: var(--brand); color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+  #send:active { filter: brightness(.88); }
+  #send:disabled { border-color: #CCC; background: #EEE; color: #666; cursor: default; filter: none; }
+  textarea:focus-visible, #send:focus-visible, button:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+
+  /* 送信履歴 */
+  .sheetbg { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; justify-content: center; align-items: flex-start; padding: calc(12px + env(safe-area-inset-top)) 12px 12px; }
+  .sheetbox { width: 100%; max-width: 480px; max-height: 100%; display: flex; flex-direction: column; background: #fff; border-top: 6px solid var(--brand); }
+  .sheethead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--rule); }
+  .sheethead h2 { margin: 0; font-family: var(--mincho); font-size: 20px; }
+  .sheethead button { width: 80px; height: 44px; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: 700 15px var(--font); cursor: pointer; }
+  .sheetnote { flex: none; margin: 0; padding: 8px 14px 0; font-size: 12px; color: #555; }
+  #histList { list-style: none; margin: 0; padding: 0 14px; overflow-y: auto; overscroll-behavior: contain; }
+  #histList li { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  #histList li:last-child { border-bottom: 0; }
+  .histat { font-size: 13px; color: #555; font-variant-numeric: tabular-nums; }
+  .histtext { margin: 2px 0 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -63,22 +70,32 @@
 <main>
   <div class="writehead"><label for="text">意見を書く</label><span id="count">残り 1000字</span></div>
   <textarea id="text" placeholder="困っていること、直してほしいこと、思いついたことなど" aria-describedby="count"></textarea>
+  <div class="noteline">
+    <p id="who">※ お名前と写真は管理者に届きます（伝票・人の顔は撮影禁止）</p>
+    <div id="msg" role="status" aria-live="polite"></div>
+  </div>
   <div class="slots" id="slots"></div>
   <div class="divider" aria-hidden="true"></div>
   <div class="picks">
-    <label id="shootLabel">📷 写真を撮る<input type="file" id="shoot" accept="image/*" capture="environment"></label>
-    <label id="albumLabel">🖼️ アルバムから<input type="file" id="album" accept="image/*" multiple></label>
+    <label id="shootLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3 7.200 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.200L15 3H9zm3 5.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zm0 2a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z"/></svg>写真を撮る<input type="file" id="shoot" accept="image/*" capture="environment"></label>
+    <label id="albumLabel"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3h16v14H6V3zm2 2v10h12V5H8zM2 7h2v12h14v2H2V7zm7 7 3-4 2 2.500 2-2.500 3 4H9zm1.500-6a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/></svg>アルバムから<input type="file" id="album" accept="image/*" multiple></label>
   </div>
   <button type="button" id="send">送信する</button>
-  <p id="who">お名前と写真は管理者に届きます。<br>伝票や人の顔は写さないでください。</p>
-  <div id="msg" role="status" aria-live="polite"></div>
 </main>
-<nav><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a></nav>
+<nav class="bottom"><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a><button type="button" id="histBtn" aria-haspopup="dialog" aria-controls="histPanel">送信履歴</button></nav>
+<div class="sheetbg" id="histPanel" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
+  <div class="sheetbox">
+    <div class="sheethead"><h2 id="histTitle">送信履歴</h2><button type="button" id="histClose">閉じる</button></div>
+    <p class="sheetnote">この端末から送った分です（新しい順・50件まで）。写真は残しません。</p>
+    <ul id="histList"></ul>
+  </div>
+</div>
 <script>
 (function () {
   'use strict';
   var MAX = 1000;
   var DRAFT = 'lpsOpinionDraft'; // 書きかけ。ログインし直しで読み直されても消えないように、このタブにだけ置く
+  var SENT = 'lpsOpinionSent';   // 送った文の控え（この端末だけ）。ログインしている人の分だけを見せる
   function $(id) { return document.getElementById(id); }
   var text = $('text'), send = $('send'), busy = false;
 
@@ -104,6 +121,42 @@
       else sessionStorage.removeItem(DRAFT);
     } catch (e) {}
   }
+
+  // ---------- 送信履歴 ----------
+  function me() { var i = window.LPSAuth && window.LPSAuth.info && window.LPSAuth.info(); return i ? i.email : ''; }
+  function sentAll() {
+    var a = null;
+    try { a = JSON.parse(localStorage.getItem(SENT)); } catch (e) {}
+    return Array.isArray(a) ? a : [];
+  }
+  function remember(t, n) {
+    var a = sentAll();
+    a.unshift({ at: Date.now(), by: me(), text: t, photos: n });
+    try { localStorage.setItem(SENT, JSON.stringify(a.slice(0, 50))); } catch (e) {}
+  }
+  function when(ms) {
+    var d = new Date(ms), two = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+  function openHist() {
+    var ul = $('histList'), who = me();
+    ul.textContent = '';
+    sentAll().filter(function (x) { return x.by === who; }).forEach(function (x) {
+      var li = document.createElement('li');
+      var t = document.createElement('div'); t.className = 'histat'; t.textContent = when(x.at) + (x.photos ? '　写真' + x.photos + '枚' : '');
+      var p = document.createElement('p'); p.className = 'histtext'; p.textContent = x.text;
+      li.appendChild(t); li.appendChild(p); ul.appendChild(li);
+    });
+    if (!ul.firstChild) { var li = document.createElement('li'); li.textContent = 'この端末から送った意見は、まだありません。'; ul.appendChild(li); }
+    $('histPanel').hidden = false;
+    ul.scrollTop = 0;
+    $('histClose').focus();
+  }
+  function closeHist() { $('histPanel').hidden = true; $('histBtn').focus(); }
+  $('histBtn').addEventListener('click', openHist);
+  $('histClose').addEventListener('click', closeHist);
+  $('histPanel').addEventListener('click', function (e) { if (e.target === $('histPanel')) closeHist(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('histPanel').hidden) closeHist(); });
 
   function failText(error) {
     if (error === 'photo') return '写真を送れませんでした。写真を消して、選び直してください。';
@@ -177,11 +230,13 @@
     keep();
     paint();
     say('送っています。このまま少し待ってください。', 'wait');
-    window.LPSAuth.send(photos.length
+    var count = photos.length;
+    window.LPSAuth.send(count
       ? { action: 'opinion', text: t, anonymous: false, photos: photos.map(function (u) { return u.slice(u.indexOf(',') + 1); }) }
       : { action: 'opinion', text: t, anonymous: false }).then(function (r) {
       if (r && r.ok) {
         busy = false;
+        remember(t, count);
         text.value = '';
         photos.length = 0;
         paintSlots();

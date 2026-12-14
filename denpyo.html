@@ -741,6 +741,78 @@
     body.tab-scan .pickrow .btn { height: 38px; min-height: 38px; }
     body.tab-scan .dock .camacts #camBtn { height: 46px; min-height: 46px; font-size: 19px; }
   }
+  /* ===== 画像案（12/14）：上と下は固定、真ん中だけが動く ===== */
+  #lbar { display: none; }
+  @media (min-width: 960px) { #lbar.on { display: flex; justify-content: center; gap: 10px; padding: 0 14px 24px; } }
+  #p-list .loadbox label.btn span { display: flex; align-items: center; gap: 8px; }
+  #p-list .loadbox svg { width: 24px; height: 24px; flex: none; }
+  #lbar svg { width: 18px; height: 18px; flex: none; }
+  .exportbox { margin: 0; }
+  #listManual[hidden] { display: none; }
+  /* オン・オフの切り替え */
+  details.settings label.swrow { flex-direction: row-reverse; justify-content: space-between; gap: 14px; min-height: 44px; }
+  details.settings input[type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 52px; height: 30px; margin: 0; border-radius: 15px !important; background: #BBB; cursor: pointer; }
+  details.settings input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 12px !important; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  details.settings input[type=checkbox]:checked { background: var(--brand); }
+  details.settings input[type=checkbox]:checked::after { left: 25px; }
+  @media (prefers-reduced-motion: no-preference) { details.settings input[type=checkbox], details.settings input[type=checkbox]::after { transition: left .15s, background-color .15s; } }
+  /* 一覧の画面 */
+  #p-list .sheet { border: 1px solid var(--rule); border-radius: 8px !important; }
+  #p-list .lhead h2::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 7px; background: var(--brand); }
+  #p-list .lhead h2 { font-size: 19px; }
+  .lstat { margin: 0 0 14px; padding: 12px 14px; background: #F4F4F4; border-radius: 6px !important; }
+  .lstat.good { background: #E8F1E8; }
+  .lstat b { display: block; font-size: 15px; }
+  .lstat.none b::before { content: "\26A0"; margin-right: 8px; color: var(--brand); }
+  .lstat.good b::before { content: "\2713"; margin-right: 8px; color: var(--ok); }
+  .lstat.warn b::before { content: "\26A0"; margin-right: 8px; color: #8A6A00; }
+  .lstat p { margin: 4px 0 0; font-size: 14px; line-height: 1.55; }
+  #p-list .loadbox label.btn, #listManual { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 76px; border-width: 3px; border-radius: 8px !important; font-size: 19px; font-weight: 700; line-height: 1.35; text-align: center; }
+  #p-list .loadbox label.btn small { font-size: 14px; }
+  #p-list .loadbox .actions { display: flex; flex-direction: column; gap: 10px; }
+  #listManual { min-height: 52px; margin-top: 10px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-size: 15px; cursor: pointer; }
+  #p-list tbody td { height: 52px; }
+  .tag.yet { background: #fff; color: #000; border: 2px solid var(--ink); border-radius: 4px !important; padding: 2px 12px; }
+  @media (max-width: 959px) {
+    /* どのタブでも、上（題字・赤い帯・一覧の選択）と下（操作・タブ）は固定。大きさも同じ */
+    body { height: 100vh; height: 100svh; overflow: hidden; display: flex; flex-direction: column; overscroll-behavior: none; padding-bottom: 0; }
+    body:not(.tab-scan) { padding-bottom: 0; }
+    body > .bar, body > .redband, body > .listbar, body > .tabs { flex: none; position: static; }
+    body > .bar { height: calc(50px + env(safe-area-inset-top)); }
+    body > .bar .logo { height: 40px; width: 44px; }
+    body > .redband { height: 24px; background: var(--brand); }
+    body.alldone > .redband { background: var(--ok); }
+    body > .redband .en { font-size: 16px; }
+    body > .redband .ja { font-size: 11px; }
+    body > .listbar { display: flex; align-items: center; flex-wrap: nowrap; height: 48px; padding: 0 12px; background: #F4F4F4; border-bottom: 1px solid var(--rule); overflow: hidden; }
+    body > .listbar > label { min-width: 0; }
+    body > .listbar select { height: 38px; min-height: 38px; font-size: 16px; font-weight: 700; padding: 0 8px; border: 2px solid var(--ink); border-radius: 6px !important; background-color: #fff; }
+    body.nolist:not(.tab-scan) > .listbar > label { flex: 1; display: flex; }
+    body.nolist:not(.tab-scan) > .listbar select { flex: 1; max-width: none; }
+    body:not(.tab-scan) > main { flex: 1 1 0; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; }
+    body:not(.tab-scan) .scroll { max-height: none; }
+    body > .tabs { order: 9; }
+    body > #lbar { order: 8; }
+    body.tab-list > #lbar.on { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 8px; background: #F4F4F4; border-top: 4px solid var(--brand); }
+    #lbar > button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; min-height: 0; height: 46px; margin: 0; padding: 0 4px; border-width: 2px; border-radius: 4px !important; font-size: 15px; font-weight: 700; white-space: nowrap; }
+    #lbar > #listEditBtn:not(.primary) { border-color: var(--ink); color: var(--ink); }
+    body:not(.tab-scan) .toast, body:not(.tab-scan) .ask { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width: 959px) and (max-height: 779px) {
+    body > .bar { height: calc(44px + env(safe-area-inset-top)); }
+    body > .bar .logo { height: 36px; width: 40px; }
+    body > .redband { height: 18px; }
+    body > .redband .en { font-size: 14px; }
+    body > .listbar { height: 44px; }
+  }
+  @media (max-width: 959px) and (max-height: 699px) { body > .listbar { height: 38px; } body > .listbar select { height: 32px; min-height: 32px; } }
+  @media (max-width: 959px) and (max-height: 659px) { body.tab-scan > .redband { display: none; } }
+  /* 出力の小窓 */
+  .xpanel { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
+  .xpanel[hidden] { display: none; }
+  .xpanel .xbox { width: 100%; max-width: 440px; background: #fff; border-top: 6px solid var(--brand); padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+  .xpanel h2 { margin: 0; font-size: 18px; }
+  .xpanel .btn { width: 100%; min-height: 52px; font-size: 16px; }
 </style>
 </head>
 <body class="tab-scan">
@@ -836,11 +908,11 @@
 
       <details class="settings">
         <summary>読み取りの設定</summary>
-        <label><input type="checkbox" id="optCheck" checked> 最後の1桁の検算（チェックデジット）が合わない番号は捨てる</label>
-        <label><input type="checkbox" id="optOcr" checked> 数字の文字を読む（切るとバーコードだけ）</label>
-        <label><input type="checkbox" id="optSound" checked> 結果を音と振動で知らせる</label>
-        <label><input type="checkbox" id="optStill"> 番号らしい数字を見つけたら映像を止め、ピントの合ったコマで念入りに読む（止めて読む）</label>
-        <label id="optSpeakRow"><input type="checkbox" id="optSpeak" checked> 置き場所（束-順番）を声で読み上げる</label>
+        <label class="swrow"><input type="checkbox" role="switch" id="optCheck" checked> 最後の1桁の検算（チェックデジット）が合わない番号は捨てる</label>
+        <label class="swrow"><input type="checkbox" role="switch" id="optOcr" checked> 数字の文字を読む（切るとバーコードだけ）</label>
+        <label class="swrow"><input type="checkbox" role="switch" id="optSound" checked> 結果を音と振動で知らせる</label>
+        <label class="swrow"><input type="checkbox" role="switch" id="optStill"> 番号らしい数字を見つけたら映像を止め、ピントの合ったコマで念入りに読む（止めて読む）</label>
+        <label class="swrow" id="optSpeakRow"><input type="checkbox" role="switch" id="optSpeak" checked> 置き場所（束-順番）を声で読み上げる</label>
         <p><button class="btn small" id="holdFromSet" type="button">あり・なしの表示時間を変える</button></p>
         <label class="holdset">作れる一覧の数（上限） <input type="number" id="optMaxLists" min="1" max="30" step="1" value="10" inputmode="numeric"> 個</label>
         <label class="holdset">「読めなかった」の記録を残す数 <input type="number" id="optMaxUnread" min="0" max="200" step="1" value="30" inputmode="numeric"> 件</label>
@@ -854,8 +926,8 @@
   <!-- 一覧 -->
   <section class="panel" id="p-list" hidden>
     <div class="sheet">
-      <div class="lhead"><h2>照合に使う一覧</h2><button class="btn" id="listEditBtn" type="button" aria-expanded="false" aria-controls="editPanel">編集</button></div>
-      <p class="muted" id="listSummary">まだ一覧がありません。Excel・CSV を読み込むか、一覧表の写真から作ってください。</p>
+      <div class="lhead"><h2>照合に使う一覧</h2></div>
+      <div class="lstat none" id="listSummary"><b>まだ一覧がありません</b><p>伝票の照合を始めるために、一覧を読み込んでください。</p></div>
       <div class="editpanel" id="editPanel" hidden>
         <h3>一覧「<span id="editName"></span>」</h3>
         <div class="actions">
@@ -880,9 +952,10 @@
       <div class="loadbox">
       <h3 id="loadHead" hidden>読み込み直す</h3>
       <div class="actions" id="listLoad">
-        <label class="btn primary">Excel・CSV・PDF を読み込む<input type="file" id="listFile" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
-        <label class="btn">一覧表の写真・PDF から作る（何枚でも）<input type="file" id="listPhoto" accept="image/*,application/pdf,.pdf" multiple></label>
+        <label class="btn primary"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 10l5 5 5-5M4 16v4h16v-4"/></svg>ファイルを読み込む</span><small>（Excel・CSV・PDF）</small><input type="file" id="listFile" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+        <label class="btn"><span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>写真・PDF から自動作成</span><small>（何枚でも）</small><input type="file" id="listPhoto" accept="image/*,application/pdf,.pdf" multiple></label>
       </div>
+      <button type="button" id="listManual">＋ 手入力で1件ずつ足す（手動作成）</button>
       </div>
       <div class="progress" id="ocrProg" hidden><i></i></div>
 
@@ -913,11 +986,6 @@
           <thead><tr><th class="pos">束-順番</th><th id="listNumHead">伝票番号</th><th>読み取り</th><th class="ops">並べ替え・削除</th></tr></thead>
           <tbody id="listBody"></tbody>
         </table>
-      </div>
-      <div class="actions" id="listActions" hidden>
-        <button class="btn small" id="listSave" type="button">一覧を Excel で保存</button>
-        <button class="btn small" id="listCsv" type="button">CSV で保存</button>
-        <button class="btn small" id="listCopy" type="button">表をコピー</button>
       </div>
     </div>
   </section>
@@ -964,6 +1032,21 @@
     </div>
   </section>
 </main>
+
+<!-- 一覧の画面の下に固定する操作 -->
+<div id="lbar">
+  <button class="btn" id="listEditBtn" type="button" aria-expanded="false" aria-controls="editPanel">一覧を編集する</button>
+  <button class="btn" id="exportBtn" type="button" aria-haspopup="dialog" aria-controls="xpanel"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 8l5-5 5 5M4 14v6h16v-6"/></svg>ファイルで出力</button>
+</div>
+<div class="xpanel" id="xpanel" role="dialog" aria-modal="true" aria-labelledby="xTitle" hidden>
+  <div class="xbox" id="listActions">
+    <h2 id="xTitle">ファイルで出力</h2>
+    <button class="btn" id="listSave" type="button">一覧を Excel で保存</button>
+    <button class="btn" id="listCsv" type="button">CSV で保存</button>
+    <button class="btn" id="listCopy" type="button">表をコピー</button>
+    <button class="btn" id="exportClose" type="button">閉じる</button>
+  </div>
+</div>
 
 <!-- あり・なしを表示する時間：読む画面の「表示時間」から開く -->
 <div class="holdpanel" id="holdPanel" role="dialog" aria-modal="true" aria-labelledby="hpTitle" hidden>
@@ -1201,10 +1284,13 @@
       leaveGuard(leavingList, function () {
         tabs.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); $(x.dataset.tab).hidden = x !== b; });
         document.body.classList.toggle('tab-scan', b.dataset.tab === 'p-scan');
+        document.body.classList.toggle('tab-list', b.dataset.tab === 'p-list');
+        closeExport();
         closeMore();
         closeHoldPanel();
         if (leavingList) setListEdit(false);
         window.scrollTo(0, 0);
+        document.querySelector('main').scrollTop = 0;
         placeGuide();
       });
     });
@@ -1652,7 +1738,7 @@
     $('loadHead').textContent = list.length ? '読み込み直す（今の一覧は置き換わります）' : '読み込む';
     $('loadHead').hidden = !listEdit;
     $('listLoad').hidden = !(listEdit || !list.length); // 空の一覧のときは、読み込みのボタンをそのまま出す
-    $('listEditBtn').textContent = listEdit ? '編集を終わる' : '編集';
+    $('listEditBtn').textContent = listEdit ? '編集を終わる' : '一覧を編集する';
     $('listEditBtn').classList.toggle('primary', !!listEdit);
     $('listEditBtn').setAttribute('aria-expanded', listEdit ? 'true' : 'false');
     $('listNumHead').textContent = listEdit ? '伝票番号（押すと直せます）' : '伝票番号';
@@ -1661,6 +1747,7 @@
     on = !!on;
     if (on === listEdit) return;
     listEdit = on;
+    if (on) document.querySelector('main').scrollTop = 0; // 直す欄は上にある
     if (!on) { if (editor && editor.where === 'list') closeEditor(false); closeNameForm(); editSnap = null; }
     else takeEditSnap();
     renderList();
@@ -1695,26 +1782,43 @@
       function () { takeEditSnap(); toast('保存しました'); then(); },
       function () { revertEdit(); takeEditSnap(); then(); });
   }
+  // 「ファイルで出力」：保存のしかたを選ぶ小窓
+  function closeExport() { $('xpanel').hidden = true; }
+  $('exportBtn').addEventListener('click', function () { $('xpanel').hidden = false; $('listSave').focus(); });
+  $('xpanel').addEventListener('click', function (e) { if (e.target === $('xpanel') || e.target.closest('button')) closeExport(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('xpanel').hidden) closeExport(); });
+  $('listManual').addEventListener('click', function () { setListEdit(true); openListEditor(list.length); });
   $('listEditBtn').addEventListener('click', function () {
     if (listEdit) guardList(function () { setListEdit(false); }); else setListEdit(true);
   });
+  function paintListStat(kind, title, text) {
+    var box = $('listSummary'); box.textContent = '';
+    box.className = 'lstat ' + kind;
+    var h = document.createElement('b'); h.textContent = title;
+    var p = document.createElement('p'); p.textContent = text;
+    box.appendChild(h); box.appendChild(p);
+  }
   function renderList() {
     if (editor && editor.where === 'list') { listDirty = true; renderBundles(); return; }
     listDirty = false;
     paintListMode();
     $('listinfo').innerHTML = '一覧 <b>' + list.length + '</b> / 200 件';
-    $('capCount').textContent = list.length + '/' + MAX_ITEMS + '件';
     if (list.length < MAX_ITEMS) $('capNote').hidden = true;
     var bad = list.filter(function (n) { return n && !C.checkDigitOk(n); }).length;
     var unresN = list.filter(function (n) { return !n; }).length;
     var fixedN = listFix.filter(function (x) { return x && !x.unres; }).length;
     $('unresNote').hidden = !unresN;
     $('unresNote').textContent = unresN ? '未確定が残っています（' + unresN + '行）。' + (listEdit ? '赤い行の番号を押すと' : '「編集」を押して赤い行の番号を押すと') + '、写真の行を見ながら12桁を入れられます。入れるまで、その行の伝票は照合に使えません。' : '';
-    $('listSummary').textContent = list.length
-      ? list.length + '/' + MAX_ITEMS + ' 件（全部そろうまで あと ' + list.filter(function (n) { return !n || !seen[n]; }).length + ' 枚）。読み取った番号がこの中にあれば「あり」、無ければ「なし」と出ます。' + (listEdit ? '' : '直すときは「編集」を押してください。') +
-        (fixedN ? '手で直した行 ' + fixedN + ' 件。' : '') + (unresN ? '未確定の行 ' + unresN + ' 件（置き場所は空けてあります）。' : '') + (bad ? '検算の合わない番号が ' + bad + ' 件あります（赤）。' : '')
-      : 'まだ一覧がありません。Excel・CSV・PDF を読み込むか、一覧表の写真から作ってください。「編集」の「行を足す」で1件ずつ入れることもできます。';
-    $('listWrap').hidden = $('listActions').hidden = !list.length;
+    var notes = (fixedN ? '手で直した行 ' + fixedN + ' 件。' : '') + (unresN ? '未確定の行 ' + unresN + ' 件（置き場所は空けてあります）。' : '') + (bad ? '検算の合わない番号が ' + bad + ' 件あります（赤）。' : '');
+    paintListStat(!list.length ? 'none' : unresN || bad ? 'warn' : 'good',
+      !list.length ? 'まだ一覧がありません' : unresN || bad ? list.length + '件の伝票を読み込みました（確かめてください）' : list.length + '件の伝票を正常に読み込みました',
+      !list.length ? '伝票の照合を始めるために、一覧を読み込んでください。' : '読み取った番号が一覧にあれば「あり」、無ければ「なし」と出ます。' + notes);
+    $('capCount').textContent = list.length + ' / ' + MAX_ITEMS + ' 件' + (list.length ? '（読み込み完了）' : '');
+    document.body.classList.toggle('nolist', !list.length);
+    $('listManual').hidden = !!list.length;
+    $('lbar').classList.toggle('on', !!list.length || listEdit);
+    $('exportBtn').disabled = !list.length;
+    $('listWrap').hidden = !list.length;
     var firstAt = {};
     var frag = document.createDocumentFragment();
     list.forEach(function (n, i) {
@@ -1738,7 +1842,7 @@
       else if (n) firstAt[n] = i;
       tr.querySelector('.tags').innerHTML = tags.join(' ');
       if (listFix[i] && n) nb.title = listFix[i].from ? '直す前：' + C.formatNumber(listFix[i].from) : listFix[i].resolved ? '読めなかった行を入力しました' : '（足した行）';
-      tr.children[2].innerHTML = !n ? '<span class="tag wait">―</span>' : done ? '<span class="tag ok">済 ' + timeStr(done.t) + '</span>' : '<span class="tag wait">まだ</span>';
+      tr.children[2].innerHTML = !n ? '<span class="tag wait">―</span>' : done ? '<span class="tag ok">済 ' + timeStr(done.t) + '</span>' : '<span class="tag yet">未読</span>';
       var up = tr.querySelector('.up'), dn = tr.querySelector('.down');
       up.disabled = i === 0; dn.disabled = i === list.length - 1;
       up.setAttribute('aria-label', lb + ' を1つ上へ'); dn.setAttribute('aria-label', lb + ' を1つ下へ');

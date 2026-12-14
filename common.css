@@ -6,13 +6,26 @@
   --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
 }
 html, body { margin: 0; }
+/* 上（題字と赤い帯）と下（押すもの）は固定。あいだの main だけが動く */
+body { height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow: hidden; }
 .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
 .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
-.redband { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
+.redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
 .logo { flex: none; width: 44px; height: 44px; }
 .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
 .company { font-size: 11px; color: #444; white-space: nowrap; }
 h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
-.bar { display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
-.back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.bar { flex: none; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
+.bottom { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; border-top: 2px solid var(--ink); background: #fff; padding: 7px 15px calc(7px + env(safe-area-inset-bottom)); }
+.bottom > * { display: flex; align-items: center; justify-content: center; height: 46px; margin: 0; padding: 0; border: 2px solid var(--ink); background: #fff; color: var(--ink); text-decoration: none; font-family: var(--font); font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.bottom > .back, .bottom > .brand { border-color: var(--brand); color: var(--brand); }
+.bottom > :disabled { border-color: #CCC; color: #999; cursor: default; }
+.bottom > :focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+/* オン・オフの切り替え */
+.switch { position: relative; flex: none; width: 56px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: #BBB; cursor: pointer; touch-action: manipulation; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.switch[aria-checked="true"] { background: var(--brand); }
+.switch[aria-checked="true"]::after { left: 27px; }
+.switch:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .switch, .switch::after { transition: left .15s, background-color .15s; } }

@@ -10,22 +10,19 @@
 <script src="auth.js"></script>
 <script src="testlog.js"></script>
 <title>管理者画面｜リプス・ワークス</title>
-<link rel="stylesheet" href="common.css?v=1">
+<link rel="stylesheet" href="common.css?v=2">
 <style>
   * { box-sizing: border-box; border-radius: 0; }
   [hidden] { display: none !important; }
-  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; min-height: 420px; display: flex; flex-direction: column; }
-  .bar { flex: none; }
-  .redband { flex: none; }
-  nav { flex: none; display: flex; height: 45px; border-bottom: 1px solid var(--rule); }
-  nav button { flex: 1; border: 0; background: #fff; color: #555; font: inherit; font-size: 15px; border-bottom: 4px solid transparent; cursor: pointer; white-space: nowrap; }
-  nav button[aria-pressed="true"] { color: #000; font-weight: 700; border-bottom-color: var(--brand); }
-  nav #reload { flex: none; width: 70px; border-left: 1px solid var(--rule); color: var(--brand); font-weight: 700; font-size: 14px; }
+  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+  nav:not(.bottom) { flex: none; display: flex; height: 45px; border-bottom: 1px solid var(--rule); }
+  nav:not(.bottom) button { flex: 1; border: 0; background: #fff; color: #555; font: inherit; font-size: 15px; border-bottom: 4px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav:not(.bottom) button[aria-pressed="true"] { color: #000; font-weight: 700; border-bottom-color: var(--brand); }
   #msg { flex: none; height: 52px; margin: 0; padding: 4px 12px; border-left: 4px solid transparent; font-size: 13px; line-height: 22px; overflow: hidden; }
   #msg[data-kind="wait"] { border-left-color: #888; background: #F4F4F4; }
   #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
   #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
-  main { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 640px; margin: 0 auto; padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
+  main { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 640px; margin: 0 auto; padding: 0 12px 16px; }
   ul { list-style: none; margin: 0; padding: 0; }
 
   /* 利用者：1人の行は同じ高さ。ボタンの場所は4つで固定（使えないものは見えなくする） */
@@ -35,7 +32,13 @@
   .tag { flex: none; height: 20px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 18px; border: 1px solid #888; color: #333; white-space: nowrap; }
   .tag.wait { border-color: var(--brand); background: var(--brand); color: #fff; }
   .tag.stop, .tag.lock { border-color: #8A0000; background: #FDEEEE; color: #8A0000; }
-  .umail { height: 36px; margin: 0; font-size: 13px; line-height: 18px; color: #444; word-break: break-all; overflow: hidden; }
+  .urow { display: flex; align-items: center; gap: 6px; height: 36px; }
+  .umail { flex: 1; min-width: 0; max-height: 36px; margin: 0; font-size: 13px; line-height: 18px; color: #444; word-break: break-all; overflow: hidden; }
+  .hist { flex: none; width: 64px; height: 34px; padding: 0; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .loghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; border-bottom: 2px solid var(--ink); }
+  .loghead h2 { min-width: 0; margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .loghead button { flex: none; height: 38px; padding: 0 10px; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .swrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-bottom: 8px; font-weight: 700; }
   .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
   .acts button { height: 42px; padding: 0; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .acts button.main { background: var(--brand); color: #fff; }
@@ -67,7 +70,7 @@
   .ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .ask-btns button { height: 48px; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-weight: 700; }
   .ask-btns #askOk { background: var(--brand); color: #fff; }
-  button:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: -3px; }
+  button:focus-visible { outline: 3px solid #FFB400; outline-offset: -3px; }
 </style>
 </head>
 <body>
@@ -77,16 +80,15 @@
 </header>
 <div class="redband" aria-hidden="true"><span class="en">ADMIN</span><span class="ja">管理者画面</span></div>
 <nav>
-  <a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a>
   <button type="button" id="tabUsers" aria-pressed="true">利用者</button>
   <button type="button" id="tabLog" aria-pressed="false">ログ</button>
   <button type="button" id="tabSet" aria-pressed="false">設定</button>
-  <button type="button" id="reload">更新</button>
 </nav>
 <div id="msg" role="status" aria-live="polite"></div>
 <main id="main">
   <ul id="users"></ul>
   <div id="logArea" hidden>
+    <div class="loghead"><h2 id="logTitle">不審な記録</h2><button type="button" id="logBack" hidden>‹ 利用者へ</button></div>
     <ul id="logs"></ul>
     <button type="button" id="more" hidden>もっと見る</button>
   </div>
@@ -101,10 +103,7 @@
     </div>
     <h2 class="sh">試験モード（この端末だけ）</h2>
     <p class="note">開く速さ、読み取りの結果、エラーをこの端末に残します。伝票番号・画像・名前は残しません。どこにも送りません。「記録をコピー」を押して、貼り付けて伝えてください。</p>
-    <div class="pick two">
-      <button type="button" id="testOn" aria-pressed="false">オン</button>
-      <button type="button" id="testOff" aria-pressed="true">オフ</button>
-    </div>
+    <div class="swrow"><span id="testLabel">試験モード</span><button type="button" class="switch" id="testSwitch" role="switch" aria-checked="false" aria-labelledby="testLabel"></button></div>
     <p class="note" id="testCount"></p>
     <div class="pick two">
       <button type="button" id="testCopy">記録をコピー</button>
@@ -113,6 +112,7 @@
     <textarea id="testText" readonly hidden rows="8"></textarea>
   </div>
 </main>
+<nav class="bottom"><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a><button type="button" id="reload">更新</button></nav>
 <div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText" hidden>
   <div class="ask-box">
     <p id="askText"></p>
@@ -124,6 +124,7 @@
   'use strict';
   function $(id) { return document.getElementById(id); }
   var tab = 'users', busy = false, me = '', owner = false, users = [], logRows = 0, pending = null;
+  var histUser = null, oldServer = false; // 履歴を見ている利用者
 
   var logo = $('logoImg');
   var hide = function () { logo.style.visibility = 'hidden'; };
@@ -160,7 +161,7 @@
     });
   }
   function lockButtons(v) {
-    Array.prototype.forEach.call(document.querySelectorAll('.acts button, #keepPick button, #reload, #tabUsers, #tabLog, #tabSet, #more'), function (b) { b.disabled = v; });
+    Array.prototype.forEach.call(document.querySelectorAll('.acts button, .hist, #logBack, #keepPick button, #reload, #tabUsers, #tabLog, #tabSet, #more'), function (b) { b.disabled = v; });
   }
 
   var ORDER = { '申請中': 0, '承認': 1, '停止': 2, '却下': 3 };
@@ -191,7 +192,14 @@
       if (u.locked) line.appendChild(node('span', 'tag lock', 'ロック中'));
       line.appendChild(node('span', 'tag' + (u.status === '申請中' ? ' wait' : u.status === '停止' ? ' stop' : ''), u.status));
       li.appendChild(line);
-      li.appendChild(node('p', 'umail', u.email));
+      var urow = node('div', 'urow');
+      urow.appendChild(node('p', 'umail', u.email));
+      var h = node('button', 'hist', '履歴');
+      h.type = 'button';
+      h.setAttribute('aria-label', (u.name || u.email) + 'さんの履歴');
+      h.addEventListener('click', function () { if (busy) return; histUser = u; show('hist'); });
+      urow.appendChild(h);
+      li.appendChild(urow);
       var acts = node('div', 'acts');
       actions(u).forEach(function (a) {
         var b = node('button', !a ? 'off' : a[2] ? 'main' : '', a ? a[1] : '');
@@ -247,11 +255,17 @@
       say(n ? '申請中の人が ' + n + '人います。' : '利用者 ' + users.length + '人。申請中の人はいません。');
     });
   }
+  // 「ログ」は不審な記録だけ。利用者の「履歴」は、その人の記録と、その人への操作
   function loadLog(more) {
     if (!more) { logRows = 0; $('logs').textContent = ''; $('more').hidden = true; }
     say('読み込んでいます。', 'wait');
-    ask({ op: 'log', offset: logRows }, function (r) {
-      r.rows.forEach(function (x) {
+    var u = tab === 'hist' ? histUser : null;
+    var q = u ? { op: 'log', offset: logRows, id: u.id } : { op: 'log', offset: logRows, bad: true };
+    ask(q, function (r) {
+      oldServer = !r.filtered; // 前の版のサーバーは全部返すので、ここで絞る
+      r.rows.filter(function (x) {
+        return u ? x.who === u.email || String(x.what).indexOf('相手：' + u.email + '）') >= 0 : x.bad;
+      }).forEach(function (x) {
         var li = node('li', 'log' + (x.bad ? ' bad' : ''));
         var w = node('div', 'when');
         w.appendChild(node('span', '', x.at));
@@ -263,20 +277,25 @@
       });
       logRows += r.rows.length;
       $('more').hidden = !r.more;
-      say(logRows ? '新しい順です。赤い行は不審な動きです。' : 'ログはまだありません。');
+      var n = $('logs').children.length;
+      if (oldServer) say('サーバーが前の版です。「もっと見る」で古い記録も確かめてください。', 'error');
+      else if (u) say(n ? '新しい順です。赤い行は不審な動きです。' : 'この人の記録はまだありません。');
+      else say(n ? '不審な記録を、新しい順に出しています。' : '不審な記録はありません。', n ? '' : 'ok');
     });
   }
   function show(name) {
     if (busy) return;
     tab = name;
-    $('tabUsers').setAttribute('aria-pressed', String(name === 'users'));
+    $('tabUsers').setAttribute('aria-pressed', String(name === 'users' || name === 'hist'));
     $('tabLog').setAttribute('aria-pressed', String(name === 'log'));
     $('tabSet').setAttribute('aria-pressed', String(name === 'set'));
     $('setArea').hidden = name !== 'set';
     $('users').hidden = name !== 'users';
-    $('logArea').hidden = name !== 'log';
+    $('logArea').hidden = name !== 'log' && name !== 'hist';
+    $('logTitle').textContent = name === 'hist' ? (histUser.name || histUser.email) + ' さんの履歴' : '不審な記録';
+    $('logBack').hidden = name !== 'hist';
     $('main').scrollTop = 0;
-    if (name === 'users') loadUsers(); else if (name === 'log') loadLog(false); else loadSet();
+    if (name === 'users') loadUsers(); else if (name === 'log' || name === 'hist') loadLog(false); else loadSet();
   }
   // ---------- 設定 ----------
   var keep = null; // サーバーの今の保存期間（日）
@@ -284,8 +303,7 @@
   function paintSet() {
     Array.prototype.forEach.call($('keepPick').children, function (b) { b.setAttribute('aria-pressed', String(keep === Number(b.getAttribute('data-days')))); });
     var T = window.LPSTest;
-    $('testOn').setAttribute('aria-pressed', String(!!T && T.on()));
-    $('testOff').setAttribute('aria-pressed', String(!T || !T.on()));
+    $('testSwitch').setAttribute('aria-checked', String(!!T && T.on()));
     $('testCount').textContent = T ? '残っている記録：' + T.count() + '件' : '画面の更新ボタンを押すと使えます。';
   }
   function loadSet() {
@@ -307,8 +325,14 @@
       $('askNo').focus();
     });
   });
-  $('testOn').addEventListener('click', function () { if (window.LPSTest) { window.LPSTest.set(true); paintSet(); say('試験モードをオンにしました。この端末の動きを記録します。', 'ok'); } });
-  $('testOff').addEventListener('click', function () { if (window.LPSTest) { window.LPSTest.set(false); paintSet(); say('試験モードをオフにしました。', 'ok'); } });
+  $('testSwitch').addEventListener('click', function () {
+    var T = window.LPSTest;
+    if (!T) return;
+    var on = !T.on();
+    T.set(on); paintSet();
+    say(on ? '試験モードをオンにしました。この端末の動きを記録します。' : '試験モードをオフにしました。', 'ok');
+  });
+  $('logBack').addEventListener('click', function () { show('users'); });
   $('testClear').addEventListener('click', function () { if (window.LPSTest) { window.LPSTest.clear(); $('testText').hidden = true; paintSet(); say('記録を消しました。', 'ok'); } });
   $('testCopy').addEventListener('click', function () {
     if (!window.LPSTest) return;

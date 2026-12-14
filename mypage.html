@@ -9,14 +9,18 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <title>マイページ｜リプス・ワークス</title>
-<link rel="stylesheet" href="common.css?v=1">
+<link rel="stylesheet" href="common.css?v=2">
 <style>
   * { box-sizing: border-box; border-radius: 0; }
+  [hidden] { display: none !important; }
   body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
-  nav { display: flex; height: 41px; border-bottom: 1px solid var(--rule); }
-
   /* すべて固定の高さ。編集の前後で、どの部品も動かない */
-  main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  main { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 480px; margin: 0 auto; padding: 16px; }
+  .ask { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .ask-box { width: 100%; max-width: 360px; background: #fff; border-top: 6px solid var(--brand); padding: 14px; }
+  .ask-box p { margin: 0 0 14px; font-size: 15px; }
+  .ask-box .btns { margin-top: 0; }
+  .ask-box .btns #outNo { background: #fff; color: var(--brand); }
   label, .label { display: block; height: 22px; font-size: 14px; font-weight: 700; white-space: nowrap; }
   #name { display: block; width: 100%; height: 52px; border: 2px solid var(--ink); background: #fff; color: #000; padding: 0 12px; font: inherit; font-size: 19px; -webkit-appearance: none; appearance: none; }
   #name[readonly] { border-color: transparent; border-bottom-color: var(--rule); padding: 0 2px; }
@@ -31,7 +35,7 @@
   #msg[data-kind="wait"] { border-left-color: #888; background: #F4F4F4; }
   #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
   #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
-  #name:focus-visible, button:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+  #name:focus-visible, button:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -40,7 +44,6 @@
   <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>マイページ</h1></div>
 </header>
 <div class="redband" aria-hidden="true"><span class="en">MY PAGE</span><span class="ja">マイページ</span></div>
-<nav><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a></nav>
 <main>
   <form id="form" novalidate>
     <label for="name">お名前</label>
@@ -54,6 +57,8 @@
   </form>
   <div id="msg" role="status" aria-live="polite"></div>
 </main>
+<nav class="bottom"><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a><button type="button" id="logoutBtn">ログアウト</button></nav>
+<div class="ask" id="outAsk" role="dialog" aria-modal="true" aria-label="ログアウトの確認" hidden><div class="ask-box"><p>ログアウトしますか。<br>次に使うときは、メールの番号でログインし直します。一覧と履歴は、この端末に残ります。</p><div class="btns"><button type="button" id="outNo">やめる</button><button type="button" id="outYes">ログアウト</button></div></div></div>
 <script>
 (function () {
   'use strict';
@@ -124,6 +129,11 @@
     });
   });
   cancel.addEventListener('click', function () { editing = false; nameIn.value = saved; say(''); paint(); });
+
+  $('logoutBtn').disabled = !(window.LPSAuth && window.LPSAuth.logout);
+  $('logoutBtn').addEventListener('click', function () { $('outAsk').hidden = false; $('outNo').focus(); });
+  $('outNo').addEventListener('click', function () { $('outAsk').hidden = true; });
+  $('outYes').addEventListener('click', function () { window.LPSAuth.logout(); });
 
   paint();
   if (!window.LPSAuth || !window.LPSAuth.info) say('ログインを使っていないか、ファイルが古いままです。選ぶ画面の更新ボタンを押してください。', 'error');

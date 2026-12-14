@@ -11,58 +11,72 @@
 <title>アプリを選ぶ｜リプス・ワークス</title>
 <style>
   :root {
-    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
+    --brand: #D90000; --ink: #222; --rule: #DDD;
     --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
     --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
-  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; padding-bottom: env(safe-area-inset-bottom); }
   [hidden] { display: none !important; }
-  header { display: flex; align-items: center; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
-  .logo { flex: none; width: 72px; height: 63px; }
+  /* 上（題字と赤い帯）は固定。真ん中のアプリの並びだけが動く */
+  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow: hidden; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  header { flex: none; display: flex; align-items: center; gap: 6px; height: calc(74px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; border-bottom: 1px solid var(--rule); }
+  .logo { flex: none; width: 44px; height: 42px; }
   .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .company { display: block; font-family: var(--mincho); font-size: 13px; color: #555; white-space: nowrap; }
-  h1 { margin: 0; font-family: var(--mincho); font-size: 24px; line-height: 1.3; letter-spacing: .04em; white-space: nowrap; }
-  .redband { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 16px; background: var(--band); color: #fff; }
-  .redband .en { font-family: var(--mincho); font-size: 18px; letter-spacing: .08em; }
-  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
-  /* マイページと管理者画面の入口。管理者の入口は、出ても出なくても場所が変わらない */
-  .menu { display: grid; grid-template-columns: 1fr 1fr; height: 49px; border-bottom: 1px solid var(--rule); }
-  .menu a { display: flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 700; white-space: nowrap; }
-  .menu a + a { border-left: 1px solid var(--rule); }
-  .menu a:active { background: #F4F4F4; }
-  .menu a:focus-visible { outline: 3px solid #FFB400; outline-offset: -3px; }
-  .menu a.off { visibility: hidden; }
-  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; }
-  .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
-  .apps li { display: flex; }
-  .app { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 20px 10px 14px; border: 2px solid var(--rule); border-bottom: 6px solid var(--brand); color: #000; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-  .app:hover { border-color: var(--brand); }
-  .app:active { background: #F4F4F4; }
-  .app:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
-  .app svg { width: 104px; height: 104px; display: block; }
-  .app .name { font-family: var(--mincho); font-size: 20px; font-weight: 700; line-height: 1.35; word-break: auto-phrase; }
-  .app .desc { font-size: 13px; color: #555; word-break: auto-phrase; }
-  .tools { flex: none; display: flex; gap: 8px; margin-left: auto; }
-  .tool { position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 2px solid var(--brand); border-radius: 0; background: #fff; color: var(--brand); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .tool svg { width: 28px; height: 28px; display: block; }
-  .tool:active { background: #F4F4F4; }
-  .tool:focus-visible, .news-close:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
-  .tool:disabled { opacity: .55; }
+  .idcol { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .company { font-family: var(--mincho); font-size: 11px; color: #333; white-space: nowrap; }
+  .who-name { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 24px; }
+  .who-name b { font-family: var(--mincho); font-size: 15px; }
+  .who-name small { font-size: 9.5px; }
+  .week { flex: none; border: 2px solid var(--brand); border-radius: 99px; padding: 0 4px; font-size: 9.5px; line-height: 19px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .week b { color: var(--brand); }
+  button, .tool { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .reload { flex: none; width: 34px; height: 40px; padding: 0; display: grid; place-items: center; border: 2px solid var(--brand); border-radius: 6px; background: #fff; color: var(--brand); cursor: pointer; }
+  .reload svg { width: 22px; height: 22px; display: block; }
+  .reload:disabled { opacity: .55; }
   @media (prefers-reduced-motion: no-preference) {
-    .tool.busy svg { animation: spin .9s linear infinite; }
+    .reload.busy svg { animation: spin .9s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
   }
+  /* 更新の知らせ：題字と赤い帯のあいだの余白に出す（出ても消えても、何も動かない） */
+  .reload-msg { flex: none; height: 24px; margin: 0; padding: 0 12px; font-size: 12px; line-height: 24px; color: var(--brand); text-align: right; white-space: nowrap; overflow: hidden; }
+  .redband { flex: none; display: flex; align-items: center; gap: 10px; height: 69px; padding: 0 12px 0 14px; background: var(--brand); color: #fff; }
+  .redband .en { font-family: var(--mincho); font-size: 23px; font-weight: 700; }
+  .redband .ja { font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .tools { flex: none; display: flex; gap: 9px; margin-left: auto; }
+  .tool { position: relative; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 7px; background: #fff; color: var(--brand); cursor: pointer; }
+  .tool svg { width: 28px; height: 28px; display: block; }
+  .tool:active, .reload:active { background: #F4F4F4; }
+  .tool:focus-visible, .reload:focus-visible, .news-close:focus-visible, .news-older:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+  .tool.off { visibility: hidden; }
   /* 未読の数：ボタンの右上に重ねる（出たり消えたりしても、場所は変わらない） */
   .count { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--brand); border: 2px solid #fff; color: #fff; font: 700 12px/18px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
-  @media (max-width: 419px) {
-    header { gap: 8px; padding-left: 12px; padding-right: 12px; }
-    .logo { width: 56px; height: 49px; }
-    .company { font-size: 12px; }
-    h1 { font-size: 21px; }
-    .tools { gap: 6px; }
-    .tool { width: 44px; height: 44px; }
+
+  main { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; padding: 24px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .apps { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 11px; list-style: none; margin: 0; padding: 0; }
+  .apps li { display: flex; min-height: 0; }
+  .app { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px 6px; border: 2px solid var(--ink); border-left: 8px solid var(--brand); border-radius: 9px; color: #000; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .app:active { background: #F4F4F4; }
+  .app:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+  .app svg { width: 64px; height: 64px; display: block; flex: none; }
+  .app .name { font-family: var(--mincho); font-size: 17px; font-weight: 700; line-height: 1.35; word-break: auto-phrase; }
+  .app .desc { font-size: 12px; line-height: 1.45; color: #222; word-break: auto-phrase; }
+  .app .sub { font-size: 10.5px; color: #555; }
+  .app.soon { border: 2px dashed #B5B5B5; color: #666; }
+  .app.soon .name { font-weight: 400; font-size: 18px; }
+  .app.soon svg { width: 30px; height: 30px; color: #AAA; }
+  .app.soon .desc { display: none; }
+  @media (max-width: 359px) { .logo { width: 36px; height: 36px; } .who-name b { font-size: 13px; } header { gap: 4px; padding-left: 6px; padding-right: 6px; } .week { font-size: 10px; padding: 0 4px; } .redband { gap: 6px; } .tools { gap: 6px; } }
+  @media (max-height: 699px) {
+    header { height: calc(64px + env(safe-area-inset-top)); }
+    .reload-msg { height: 16px; line-height: 16px; }
+    .redband { height: 56px; }
+    main { padding-top: 14px; }
+    .app { gap: 3px; padding: 8px 4px; }
+    .app svg { width: 56px; height: 56px; }
+    .app .name { font-size: 15px; }
+    .app .desc { font-size: 11px; }
   }
   /* お知らせ */
   .news { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; justify-content: center; align-items: flex-start; padding: calc(12px + env(safe-area-inset-top)) 12px 12px; }
@@ -76,83 +90,38 @@
   .news-date { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #555; font-variant-numeric: tabular-nums; }
   .news-new { padding: 0 6px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; }
   .news-text { margin: 4px 0 0; font-size: 15px; word-break: auto-phrase; }
-  .reload-msg { margin: 16px 0 0; min-height: 1.5em; font-size: 14px; color: var(--brand); }
-
-  /* ===== 下に指で押すものをまとめる（試作） ===== */
-  body { height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
-  header, .redband { flex: none; }
-  main { flex: 1 1 0; min-height: 0; width: 100%; overflow-y: auto; padding: 16px 12px; }
-  .apps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .app { border: 3px solid var(--ink); border-left: 9px solid var(--brand); border-radius: 8px; box-shadow: 0 3px 0 var(--ink); padding: 16px 6px 12px; }
-  .app:hover { border-color: var(--ink); border-left-color: var(--brand); }
-  .app svg { width: 104px; height: 104px; }
-  .app .name { font-size: 18px; }
-  .menu { flex: none; gap: 10px; height: auto; border-bottom: 0; border-top: 4px solid var(--brand); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-  .menu a { height: 60px; border: 3px solid var(--ink); border-radius: 8px; font-size: 17px; }
-  .menu a + a { border-left: 3px solid var(--ink); }
-
-  /* ===== 画像案の形（試作） ===== */
-  header { border-bottom: 1px solid var(--rule); margin: 0 12px; padding-left: 4px; padding-right: 4px; }
-  .who { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 4px 14px; font-size: 13px; }
-  .who-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .who-name b { font-size: 16px; }
-  .week { flex: none; border: 2px solid var(--brand); border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; color: var(--ink); }
-  .week b { color: var(--brand); }
-  .redband { justify-content: flex-start; gap: 10px; height: 38px; background: var(--brand); }
-  .redband .en { font-size: 22px; font-weight: 700; }
-  .redband .ja { font-size: 14px; }
-  main { padding: 10px 12px; }
-  .app { gap: 4px; padding: 10px 6px; justify-content: center; }
-  .app svg { width: 72px; height: 72px; }
-  .app .desc { color: #222; line-height: 1.35; }
-  .app .sub { font-size: 11px; color: #555; }
-  .app.soon { border: 3px dashed #999; box-shadow: none; color: #666; min-height: 110px; }
-  .app.soon .desc { display: none; }
-  .soon-mark { position: absolute; top: 4px; right: 4px; font-size: 11px; font-weight: 700; color: #fff; background: #777; border-radius: 3px; padding: 0 5px; }
-  .menu { padding: 8px 12px; background: #F4F4F4; }
-  .menu a { height: 52px; gap: 8px; background: #fff; }
-  .menu svg { width: 22px; height: 22px; }
-  .foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); }
-  .foot button { height: 48px; border: 3px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: 700 17px var(--font); cursor: pointer; }
-  .foot button.back { border-color: var(--brand); color: var(--brand); }
-  .foot button:disabled { border-color: #CCC; color: #999; cursor: default; }
-  .ask { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .ask-box { background: #fff; max-width: 360px; width: 100%; border-top: 6px solid var(--brand); }
-  .ask-box p { margin: 14px 14px 6px; font-size: 15px; }
-  .ask-box .foot { border-top: 0; }
-  @media (max-height: 699px) { .app svg { width: 56px; height: 56px; } .app .name { font-size: 16px; } .app .desc { font-size: 11.5px; } }
-  @media (max-width: 399px) { .who { font-size: 11px; padding-left: 10px; padding-right: 10px; gap: 4px; } .who-name b { font-size: 14px; } .week { font-size: 11px; padding: 2px 6px; } }
+  .news-older { display: block; width: 100%; height: 48px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: 700 15px var(--font); cursor: pointer; }
 </style>
 </head>
 <body>
+<h1 class="sr">アプリを選ぶ</h1>
 <header>
   <span class="logo"><img id="logoImg" src="img/logo.png" alt=""></span>
-  <div><span class="company">株式会社リプス・ワークス</span><h1>アプリを選ぶ</h1></div>
+  <div class="idcol"><span class="company">株式会社リプス・ワークス</span><span class="who-name" id="whoName"></span></div>
+  <span class="week" id="weekMark">✓ 今週の番号：<b>確認済</b></span>
+  <button type="button" class="reload" id="reloadBtn" aria-label="更新（最新の状態にする）" title="更新">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4">
+      <path d="M19.4 9.2A8 8 0 0 0 4.9 8.4"/><path d="M4.6 14.8a8 8 0 0 0 14.5.8"/>
+      <path d="M4.2 3.4v5.4h5.4"/><path d="M19.8 20.6v-5.4h-5.4"/>
+    </svg>
+  </button>
+</header>
+<p class="reload-msg" id="reloadMsg" role="status"></p>
+<div class="redband">
+  <span class="en" aria-hidden="true">APPS</span><span class="ja" aria-hidden="true">社内アプリ</span>
   <div class="tools">
-    <button type="button" class="tool" id="reloadBtn" aria-label="更新（最新の状態にする）" title="更新">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4">
-        <path d="M19.4 9.2A8 8 0 0 0 4.9 8.4"/><path d="M4.6 14.8a8 8 0 0 0 14.5.8"/>
-        <path d="M4.2 3.4v5.4h5.4" /><path d="M19.8 20.6v-5.4h-5.4"/>
-      </svg>
-    </button>
+    <!-- 歯車は管理者画面の入口。管理者でなければ見えない（場所は変わらない） -->
+    <a href="admin.html" id="adminLink" class="tool off" aria-label="管理者画面" title="管理者画面"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></a>
     <button type="button" class="tool" id="newsBtn" aria-label="お知らせ" title="お知らせ" aria-haspopup="dialog" aria-controls="newsPanel">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
-        <path d="M12 3.5c-3.6 0-6 2.7-6 6.3 0 4.2-1.2 5.9-2.5 7.2h17c-1.3-1.3-2.5-3-2.5-7.2 0-3.6-2.4-6.3-6-6.3z"/>
-        <path d="M12 1.5v2"/><path d="M9.5 20c.4 1.4 1.4 2.1 2.5 2.1s2.1-.7 2.5-2.1"/>
-      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 22a2.3 2.3 0 0 0 2.3-2.2H9.700A2.300 2.300 0 0 0 12 22zm7-6.200V11c0-3.200-1.800-5.800-4.900-6.500V3.800a2.100 2.100 0 0 0-4.2 0v.7C6.800 5.200 5 7.800 5 11v4.800L3 17.800v1h18v-1z"/></svg>
       <span class="count" id="newsCount" aria-hidden="true" hidden></span>
     </button>
+    <a href="mypage.html" id="mypageLink" class="tool" aria-label="マイページ" title="マイページ"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zm0 2c-4 0-9 2-9 5.500V21h18v-1.500c0-3.500-5-5.500-9-5.500z"/></svg></a>
   </div>
-</header>
-<div class="who"><span class="who-name" id="whoName"></span><span class="week" id="weekMark">✓ 今週の番号：<b>確認済</b></span></div>
-<div class="redband" aria-hidden="true"><span class="en">APPS</span><span class="ja">社内アプリ</span></div>
+</div>
 <main>
   <ul class="apps" id="apps"></ul>
-  <p class="reload-msg" id="reloadMsg" role="status"></p>
 </main>
-<nav class="menu"><a href="mypage.html" id="mypageLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zm0 14a8 8 0 0 1-5.500-2.200C7.800 16 9.700 15 12 15s4.200 1 5.500 2.800A8 8 0 0 1 12 20z"/></svg>マイページ</a><a href="admin.html" id="adminLink" class="off"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5.200 3.400 9.500 8 11 4.600-1.500 8-5.800 8-11V5l-8-3zm0 6.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7z"/></svg>管理者画面</a></nav>
-<div class="foot"><button type="button" class="back" id="hubBack">‹ 戻る</button><button type="button" id="logoutBtn">ログアウト</button></div>
-<div class="ask" id="outAsk" role="dialog" aria-modal="true" aria-label="ログアウトの確認" hidden><div class="ask-box"><p>ログアウトしますか。<br>次に使うときは、メールの番号でログインし直します。一覧と履歴は、この端末に残ります。</p><div class="foot"><button type="button" id="outNo">やめる</button><button type="button" class="back" id="outYes">ログアウト</button></div></div></div>
 <div class="news" id="newsPanel" role="dialog" aria-modal="true" aria-labelledby="newsTitle" hidden>
   <div class="news-box">
     <div class="news-head"><h2 id="newsTitle">お知らせ</h2><button type="button" class="news-close" id="newsClose">閉じる</button></div>
@@ -184,10 +153,9 @@
     el.textContent = '';
     if (info) {
       var b = document.createElement('b'); b.textContent = name || info.email; el.appendChild(b);
-      el.appendChild(document.createTextNode(' さん（ログイン中）'));
+      var san = document.createElement('small'); san.textContent = ' さん（ログイン中）'; el.appendChild(san);
     }
     document.getElementById('weekMark').style.visibility = info && info.weekDone ? '' : 'hidden';
-    document.getElementById('logoutBtn').disabled = !info;
   }
   window.addEventListener('lpsauth', paintWho);
   paintWho();
@@ -196,13 +164,6 @@
       if (r && r.ok && r.name) { try { localStorage.setItem('lpsName', r.name); } catch (e) {} paintWho(); }
     }, function () {});
   });
-  var back = document.getElementById('hubBack');
-  back.disabled = history.length < 2;
-  back.addEventListener('click', function () { history.back(); });
-  var ask = document.getElementById('outAsk');
-  document.getElementById('logoutBtn').addEventListener('click', function () { ask.hidden = false; document.getElementById('outNo').focus(); });
-  document.getElementById('outNo').addEventListener('click', function () { ask.hidden = true; });
-  document.getElementById('outYes').addEventListener('click', function () { window.LPSAuth.logout(); });
   window.addEventListener('lpsauth', paintMenu);
   paintMenu();
 
@@ -212,16 +173,18 @@
     var a = document.createElement(app.soon ? 'div' : 'a');
     a.className = app.soon ? 'app soon' : 'app';
     if (app.soon) a.setAttribute('aria-disabled', 'true'); else a.href = app.url;
-    a.innerHTML = app.icon || ''; // apps.js に書いた SVG
     var name = document.createElement('span'); name.className = 'name'; name.textContent = app.name;
     var desc = document.createElement('span'); desc.className = 'desc'; desc.textContent = app.desc || '';
-    a.appendChild(name); a.appendChild(desc);
+    a.innerHTML = app.icon || ''; // apps.js に書いた SVG
+    a.insertBefore(name, app.soon ? a.firstChild : null); // 「開発中」は、字の下に絵
+    a.appendChild(desc);
     if (app.sub) { var sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = app.sub; a.appendChild(sub); }
     li.appendChild(a); list.appendChild(li);
   });
 
   // 「お知らせ」：news.js の中身を新しい順に出す。開いたら、出ているものは既読（この端末に覚える）
   var news = (window.LPS_NEWS || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }); // 同じ日は書いた順（上が新しい）
+  var SHOWN = 10; // はじめに出す件数。それより前は「それ以前」で出す
   var READ_KEY = 'lps.newsRead';
   var readIds = [];
   try { readIds = JSON.parse(localStorage.getItem(READ_KEY)) || []; } catch (e) {}
@@ -236,20 +199,32 @@
     badge.textContent = c > 99 ? '99+' : String(c);
     newsBtn.setAttribute('aria-label', c ? 'お知らせ（未読' + c + '件）' : 'お知らせ');
   }
+  function newsItem(n, fresh) {
+    var li = document.createElement('li');
+    var d = document.createElement('div'); d.className = 'news-date';
+    var t = document.createElement('time'); t.dateTime = n.date;
+    var p = n.date.split('-'); t.textContent = p[0] + '年' + Number(p[1]) + '月' + Number(p[2]) + '日';
+    d.appendChild(t);
+    if (fresh.indexOf(n.id) >= 0) { var m = document.createElement('span'); m.className = 'news-new'; m.textContent = '未読'; d.appendChild(m); }
+    var x = document.createElement('p'); x.className = 'news-text'; x.textContent = n.text;
+    li.appendChild(d); li.appendChild(x);
+    return li;
+  }
   function openNews() {
     var fresh = unread().map(function (n) { return n.id; });
     var ul = document.getElementById('newsList');
     ul.innerHTML = '';
-    news.forEach(function (n) {
-      var li = document.createElement('li');
-      var d = document.createElement('div'); d.className = 'news-date';
-      var t = document.createElement('time'); t.dateTime = n.date;
-      var p = n.date.split('-'); t.textContent = p[0] + '年' + Number(p[1]) + '月' + Number(p[2]) + '日';
-      d.appendChild(t);
-      if (fresh.indexOf(n.id) >= 0) { var m = document.createElement('span'); m.className = 'news-new'; m.textContent = '未読'; d.appendChild(m); }
-      var x = document.createElement('p'); x.className = 'news-text'; x.textContent = n.text;
-      li.appendChild(d); li.appendChild(x); ul.appendChild(li);
-    });
+    news.slice(0, SHOWN).forEach(function (n) { ul.appendChild(newsItem(n, fresh)); });
+    if (news.length > SHOWN) {
+      var more = document.createElement('li');
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'news-older';
+      btn.textContent = 'それ以前（' + (news.length - SHOWN) + '件）';
+      btn.addEventListener('click', function () {
+        ul.removeChild(more);
+        news.slice(SHOWN).forEach(function (n) { ul.appendChild(newsItem(n, fresh)); });
+      });
+      more.appendChild(btn); ul.appendChild(more);
+    }
     if (!news.length) ul.innerHTML = '<li>お知らせはまだありません。</li>';
     newsPanel.hidden = false;
     ul.scrollTop = 0;
@@ -279,14 +254,14 @@
     // まず一覧を取り直し、そこに書かれたアプリのページも取り直す
     get('apps.js').then(function (text) {
       var pages = (text.match(/url:\s*'[^']+'/g) || []).map(function (m) { return m.split("'")[1]; });
-      var files = ['./', 'index.html', 'mypage.html', 'admin.html', 'news.js', 'auth.js', 'auth-config.js', 'denpyo-core.js', 'denpyo-worker.js', 'paddle-ocr.js', 'paddle-worker.js'];
+      var files = ['./', 'index.html', 'mypage.html', 'admin.html', 'common.css?v=2', 'news.js', 'auth.js', 'auth-config.js', 'testlog.js', 'denpyo-core.js', 'denpyo-worker.js', 'paddle-ocr.js', 'paddle-worker.js'];
       return Promise.all(files.concat(pages).map(get));
     }).then(function () {
       try { sessionStorage.setItem('lpsReloaded', '1'); } catch (e) {}
       location.reload();
     }).catch(function () {
       btn.disabled = false; btn.classList.remove('busy'); btn.setAttribute('aria-label', '更新（最新の状態にする）');
-      msg.textContent = '更新できませんでした。電波のある所で、もう一度押してください。';
+      msg.textContent = '更新できませんでした。電波のある所で、もう一度。';
     });
   });
 })();
