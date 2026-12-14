@@ -1,0 +1,18 @@
+/* 意見箱・マイページ・管理者画面で共通の見た目。ここを直すと全部に効く。画面だけの違いは、各画面の <style> に書く。
+   このファイルを直したら、読み込む側の common.css?v= の番号を1つ上げる（古いものが混ざらないように） */
+:root {
+  --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
+  --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+  --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+}
+html, body { margin: 0; }
+.redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
+.redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.redband { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
+.logo { flex: none; width: 44px; height: 44px; }
+.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
+.company { font-size: 11px; color: #444; white-space: nowrap; }
+h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
+.bar { display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
+.back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }

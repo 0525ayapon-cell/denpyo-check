@@ -10,27 +10,14 @@
 <script src="auth.js"></script>
 <script src="testlog.js"></script>
 <title>管理者画面｜リプス・ワークス</title>
+<link rel="stylesheet" href="common.css?v=1">
 <style>
-  :root {
-    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
-    --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-    --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
-  }
   * { box-sizing: border-box; border-radius: 0; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; }
   body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; min-height: 420px; display: flex; flex-direction: column; }
-  .bar { flex: none; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
-  .logo { flex: none; width: 44px; height: 44px; }
-  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
-  .company { font-size: 11px; color: #444; white-space: nowrap; }
-  h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
-  .redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
-  .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
-  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  .bar { flex: none; }
+  .redband { flex: none; }
   nav { flex: none; display: flex; height: 45px; border-bottom: 1px solid var(--rule); }
-  .back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
   nav button { flex: 1; border: 0; background: #fff; color: #555; font: inherit; font-size: 15px; border-bottom: 4px solid transparent; cursor: pointer; white-space: nowrap; }
   nav button[aria-pressed="true"] { color: #000; font-weight: 700; border-bottom-color: var(--brand); }
   nav #reload { flex: none; width: 70px; border-left: 1px solid var(--rule); color: var(--brand); font-weight: 700; font-size: 14px; }

@@ -9,26 +9,13 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <title>意見箱｜リプス・ワークス</title>
+<link rel="stylesheet" href="common.css?v=1">
 <style>
-  :root {
-    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
-    --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-    --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
-  }
   * { box-sizing: border-box; border-radius: 0; }
-  html, body { margin: 0; }
   body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; min-height: 480px; display: flex; flex-direction: column; }
-  .bar { flex: none; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
-  .logo { flex: none; width: 44px; height: 44px; }
-  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
-  .company { font-size: 11px; color: #444; white-space: nowrap; }
-  h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
-  .redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
-  .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
-  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  .bar { flex: none; }
+  .redband { flex: none; }
   nav { flex: none; display: flex; height: 41px; border-bottom: 1px solid var(--rule); }
-  .back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
 
   /* 上から順に固定の高さ。書く欄だけが画面の残りを使う（中身では大きさが変わらない） */
   main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }

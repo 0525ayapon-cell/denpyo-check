@@ -9,26 +9,11 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <title>マイページ｜リプス・ワークス</title>
+<link rel="stylesheet" href="common.css?v=1">
 <style>
-  :root {
-    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
-    --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-    --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
-  }
   * { box-sizing: border-box; border-radius: 0; }
-  html, body { margin: 0; }
   body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
-  .bar { display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
-  .logo { flex: none; width: 44px; height: 44px; }
-  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-  .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
-  .company { font-size: 11px; color: #444; white-space: nowrap; }
-  h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
-  .redband { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
-  .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
-  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
   nav { display: flex; height: 41px; border-bottom: 1px solid var(--rule); }
-  .back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
 
   /* すべて固定の高さ。編集の前後で、どの部品も動かない */
   main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
