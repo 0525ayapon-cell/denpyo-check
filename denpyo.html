@@ -574,6 +574,98 @@
     body.tab-scan .cbund { height: 68px; grid-template-rows: 24px 24px 16px; }
     body.tab-scan .cbund .chead button { min-height: 24px; height: 24px; font-size: 20px; line-height: 20px; }
   }
+
+  /* ===== 案C：上は見るだけ、下は指で触る ===== */
+  @media (max-width: 959px) {
+    .tabs { position: fixed; top: auto; bottom: 0; left: 0; right: 0; z-index: 20; background: #fff; border-top: 2px solid var(--ink); border-bottom: 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); gap: 5px; }
+    .tabs button, .tabs .back, body.tab-scan .tabs button { height: 52px; font-size: 17px; border: 2px solid var(--ink); border-radius: 4px; }
+    .tabs button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .tabs .back { width: 72px; border-color: var(--brand); color: var(--brand); }
+    body:not(.tab-scan) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+    body:not(.tab-scan) .toast, body:not(.tab-scan) .ask { bottom: calc(80px + env(safe-area-inset-bottom)); }
+    body.tab-scan > .tabs { order: 9; position: static; }
+    body.tab-scan #p-scan > .sheet { padding-bottom: 4px; }
+    body.tab-scan .cbund { height: 86px; grid-template-rows: 42px 24px 16px; border-top: 4px solid var(--brand); }
+    body.tab-scan .cbund .chead button { min-height: 40px; height: 40px; min-width: 84px; font-size: 18px; line-height: 36px; border: 2px solid var(--ink); color: var(--ink); }
+    body.tab-scan .cbund .chead button:disabled { border-color: #BBB; color: #999; }
+    body.tab-scan .cbund .chead { font-size: 17px; }
+  }
+  @media (max-width: 959px) and (max-height: 779px) {
+    .tabs button, .tabs .back, body.tab-scan .tabs button { height: 44px; font-size: 16px; }
+    body.tab-scan .cbund { height: 74px; grid-template-rows: 32px 24px 16px; }
+    body.tab-scan .cbund .chead button { min-height: 30px; height: 30px; line-height: 26px; font-size: 16px; }
+  }
+  @media (max-width: 959px) and (max-height: 699px) {
+    .tabs { padding-top: 3px; padding-bottom: calc(3px + env(safe-area-inset-bottom)); }
+    .tabs button, .tabs .back, body.tab-scan .tabs button { height: 40px; }
+    body.tab-scan .state { height: 16px; -webkit-line-clamp: 1; }
+    body.tab-scan .cbund { height: 68px; grid-template-rows: 28px 22px 16px; }
+    body.tab-scan .cbund .chead button { min-height: 26px; height: 26px; line-height: 22px; }
+    body.tab-scan .cbund .cc { height: 18px; }
+    body.tab-scan .cbund .cc i { height: 18px; line-height: 15px; }
+  }
+  /* 有無の表示を小さくして、カメラを広げる */
+  @media (max-width: 959px) {
+    .vbadge { font-size: 20px; padding: 1px 9px; }
+    body.tab-scan .verdict { height: 148px; }
+    body.tab-scan .verdict .mark { height: 64px; grid-template-rows: 40px 16px; row-gap: 0; padding: 4px 10px; }
+    body.tab-scan .verdict .mark strong, body.tab-scan .verdict.haspos .mark strong { font-size: 30px; line-height: 40px; }
+    body.tab-scan .verdict .mark .where b { font-size: 28px; line-height: 28px; height: 28px; }
+    body.tab-scan .verdict .mark .where small { font-size: 11px; line-height: 12px; }
+    body.tab-scan .verdict .mark > span { font-size: 12.5px; line-height: 16px; }
+    body.tab-scan .verdict .body { height: 62px; padding-top: 3px; }
+    body.tab-scan .cbund { height: 80px; grid-template-rows: 34px 22px 18px; }
+    body.tab-scan .cbund .chead button { min-height: 32px; height: 32px; line-height: 28px; font-size: 16px; }
+    body.tab-scan .cbund .cc { height: 18px; }
+    body.tab-scan .cbund .cc i { height: 18px; line-height: 15px; }
+  }
+  @media (max-width: 959px) and (max-height: 699px) {
+    body.tab-scan .verdict { height: 136px; }
+    body.tab-scan .verdict .mark { height: 54px; grid-template-rows: 32px 16px; padding: 3px 10px; }
+    body.tab-scan .verdict .mark strong, body.tab-scan .verdict.haspos .mark strong { font-size: 26px; line-height: 32px; }
+    body.tab-scan .verdict .mark .where b { font-size: 22px; line-height: 21px; height: 21px; }
+    body.tab-scan .verdict .mark .where small { line-height: 11px; }
+    body.tab-scan .verdict .body { height: 60px; }
+    body.tab-scan .cbund { height: 72px; grid-template-rows: 28px 20px 18px; }
+    body.tab-scan .cbund .chead button { min-height: 26px; height: 26px; line-height: 22px; }
+  }
+  /* 設定は上の歯車。置き場所は大きく */
+  @media (max-width: 959px) {
+    #moreBtn.gear { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 42px; height: 42px; margin-left: 6px; padding: 0; border: 2px solid var(--brand); border-radius: 4px; background: #fff; color: var(--brand); cursor: pointer; }
+    #moreBtn.gear svg { width: 28px; height: 28px; }
+    body:not(.tab-scan) #moreBtn.gear { visibility: hidden; }
+    body.tab-scan .dock .camacts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    body.tab-scan .verdict { height: 164px; }
+    body.tab-scan .verdict .mark { height: 80px; grid-template-rows: 56px 16px; }
+    body.tab-scan .verdict .mark .where { flex-direction: row; align-items: baseline; justify-content: flex-end; gap: 8px; }
+    body.tab-scan .verdict .mark .where b { order: 2; font-size: 56px; line-height: 56px; height: 56px; }
+    body.tab-scan .verdict .mark .where small { order: 1; font-size: 14px; line-height: 16px; }
+  }
+  @media (max-width: 959px) and (max-height: 699px) {
+    body.tab-scan .verdict { height: 146px; }
+    body.tab-scan .verdict .mark { height: 64px; grid-template-rows: 42px 16px; }
+    body.tab-scan .verdict .mark .where b { font-size: 42px; line-height: 42px; height: 42px; }
+    body.tab-scan .verdict .mark .where small { font-size: 12.5px; }
+  }
+  @media (max-width: 959px) {
+    #moreBtn.gear { width: 36px; height: 36px; margin-left: 4px; }
+    #moreBtn.gear svg { width: 24px; height: 24px; }
+  }
+  @media (max-width: 399px) {
+    body.tab-scan .bar, .bar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+    body.tab-scan .bar h1, .bar h1 { font-size: 16px; white-space: nowrap; letter-spacing: 0; }
+    body.tab-scan .bar .company, .bar .company { font-size: 9.5px; white-space: nowrap; }
+    .bar .total b { font-size: 20px; }
+    .bar .total span { font-size: 10.5px; }
+    body.alldone .bar .total b { font-size: 16px; }
+  }
+  /* 狭い画面：右上の数の幅を決めて、社名とアプリ名を切らさない。中くらいの高さ：カメラを 200px 以上残す */
+  @media (max-width: 399px) { .bar .total { flex: none; width: 112px; min-width: 0; padding-left: 0; padding-right: 0; } }
+  @media (max-width: 959px) and (max-height: 779px) {
+    body.tab-scan .verdict { height: 146px; }
+    body.tab-scan .verdict .mark { height: 64px; grid-template-rows: 42px 16px; }
+    body.tab-scan .verdict .mark .where b { font-size: 42px; line-height: 42px; height: 42px; }
+  }
 </style>
 </head>
 <body class="tab-scan">
@@ -582,6 +674,7 @@
   <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>宅配伝票チェック</h1></div>
   <div class="listinfo" id="listinfo">一覧 <b>0</b> 件</div>
   <div class="total" id="total" role="status"><b id="totalMain">一覧なし</b><span id="totalSub"></span></div>
+  <button class="gear" id="moreBtn" type="button" aria-controls="more" aria-expanded="false" aria-label="写真・手入力・設定" title="写真・手入力・設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 </header>
 <div class="redband" aria-hidden="true"><span class="en" id="bandEn">SLIP CHECK</span><span class="ja" id="bandJa">伝票照合</span></div>
 <div class="listbar" id="listbar">
@@ -613,7 +706,7 @@
         <div class="vbadge" id="vBadge" aria-hidden="true" hidden></div>
       </div>
       <div class="cbund" id="camBund" aria-label="いまの束の進み具合">
-        <div class="chead"><button type="button" id="cbPrev" aria-label="前の束">‹</button><b id="cbName">―</b><button type="button" id="cbNext" aria-label="次の束">›</button></div>
+        <div class="chead"><button type="button" id="cbPrev" aria-label="前の束">‹ 前</button><b id="cbName">―</b><button type="button" id="cbNext" aria-label="次の束">次 ›</button></div>
         <div class="cc" id="cbCells"></div>
         <div class="cstate" id="cbState"></div>
         <div class="cmiss" id="cbMiss"></div>
@@ -640,7 +733,6 @@
           <button class="btn" id="flipBtn" type="button" hidden>内カメに切り替え</button>
           <button class="btn" id="torchBtn" hidden>ライト</button>
           <button class="btn" id="holdBtn" type="button" aria-haspopup="dialog" aria-controls="holdPanel">表示<wbr>時間</button>
-          <button class="btn" id="moreBtn" type="button" aria-controls="more" aria-expanded="false">写真・<wbr>設定</button>
         </div>
       </div>
 
@@ -1623,7 +1715,7 @@
     $('bandJa').textContent = all ? '全部そろいました' : '伝票照合';
     $('doneBadge').hidden = !all;
     $('empty').innerHTML = !total
-      ? '使い方<br>1. 上の「一覧」で一覧表を読み込む<br>2.「カメラを起動」を押す<br>3. 伝票を映して、あり・なしを見る'
+      ? '使い方<br>1. 下の「一覧」で一覧表を読み込む<br>2.「カメラを起動」を押す<br>3. 伝票を映して、あり・なしを見る'
       : '1.「カメラを起動」を押す<br>2. 伝票番号を黄色い枠に入れる<br>3. 出た場所に原本を置く（2-7＝2束目の7枚目）';
     if (all && wasAllDone === false) toast('全部そろいました。原本を 1-1 から順に並べてください');
     wasAllDone = all;
@@ -1633,7 +1725,7 @@
     renderTotal(sm);
     var box = $('camBund');
     if (!sm.bundles.length) {
-      $('cbName').textContent = '―'; $('cbCells').innerHTML = ''; $('cbState').textContent = '一覧がありません（上の「一覧」で読み込む）'; $('cbState').className = 'cstate nolist'; $('cbMiss').textContent = '';
+      $('cbName').textContent = '―'; $('cbCells').innerHTML = ''; $('cbState').textContent = '一覧がありません（下の「一覧」で読み込む）'; $('cbState').className = 'cstate nolist'; $('cbMiss').textContent = '';
       $('cbPrev').disabled = $('cbNext').disabled = true; box.dataset.bundle = '';
       return;
     }

@@ -77,6 +77,19 @@
   .news-new { padding: 0 6px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; }
   .news-text { margin: 4px 0 0; font-size: 15px; word-break: auto-phrase; }
   .reload-msg { margin: 16px 0 0; min-height: 1.5em; font-size: 14px; color: var(--brand); }
+
+  /* ===== 下に指で押すものをまとめる（試作） ===== */
+  body { height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  header, .redband { flex: none; }
+  main { flex: 1 1 0; min-height: 0; width: 100%; overflow-y: auto; padding: 16px 12px; }
+  .apps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .app { border: 3px solid var(--ink); border-left: 9px solid var(--brand); border-radius: 8px; box-shadow: 0 3px 0 var(--ink); padding: 16px 6px 12px; }
+  .app:hover { border-color: var(--ink); border-left-color: var(--brand); }
+  .app svg { width: 104px; height: 104px; }
+  .app .name { font-size: 18px; }
+  .menu { flex: none; gap: 10px; height: auto; border-bottom: 0; border-top: 4px solid var(--brand); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  .menu a { height: 60px; border: 3px solid var(--ink); border-radius: 8px; font-size: 17px; }
+  .menu a + a { border-left: 3px solid var(--ink); }
 </style>
 </head>
 <body>
@@ -100,11 +113,11 @@
   </div>
 </header>
 <div class="redband" aria-hidden="true"><span class="en">APPS</span><span class="ja">社内アプリ</span></div>
-<nav class="menu"><a href="mypage.html" id="mypageLink">マイページ</a><a href="admin.html" id="adminLink" class="off">管理者画面</a></nav>
 <main>
   <ul class="apps" id="apps"></ul>
   <p class="reload-msg" id="reloadMsg" role="status"></p>
 </main>
+<nav class="menu"><a href="mypage.html" id="mypageLink">マイページ</a><a href="admin.html" id="adminLink" class="off">管理者画面</a></nav>
 <div class="news" id="newsPanel" role="dialog" aria-modal="true" aria-labelledby="newsTitle" hidden>
   <div class="news-box">
     <div class="news-head"><h2 id="newsTitle">お知らせ</h2><button type="button" class="news-close" id="newsClose">閉じる</button></div>

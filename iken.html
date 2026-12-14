@@ -47,6 +47,24 @@
   #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
   #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
   textarea:focus-visible, #send:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+
+  /* ===== 写真3枠と、下にまとめた操作（試作） ===== */
+  .slots { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; height: 88px; margin-top: 8px; }
+  .slot { position: relative; height: 88px; overflow: hidden; border: 2px dashed var(--ink); background: #F4F4F4; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #555; }
+  .slot.filled { border-style: solid; background: #000; }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot button { position: absolute; top: 0; right: 0; width: 36px; height: 36px; padding: 0; border: 2px solid #fff; background: var(--brand); color: #fff; font: 700 20px/1 var(--font); cursor: pointer; }
+  .divider { flex: none; height: 4px; margin: 10px -16px 0; background: var(--brand); }
+  .picks { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .picks label { display: flex; align-items: center; justify-content: center; height: 52px; border: 2px solid var(--ink); font-size: 16px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .picks label.off { border-color: #CCC; color: #999; background: #F4F4F4; }
+  .picks input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  #send { height: 60px; margin-top: 8px; font-size: 21px; }
+  #who { height: 40px; margin-top: 4px; font-size: 12.5px; }
+  #msg { height: 54px; margin-top: 2px; font-size: 13.5px; line-height: 17px; padding: 2px 10px; }
+  nav { height: auto; border-bottom: 0; border-top: 2px solid var(--ink); padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  nav .back { flex: 1; height: 48px; border: 2px solid var(--brand); color: var(--brand); font-size: 17px; }
+  main { padding-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -55,14 +73,20 @@
   <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>意見箱</h1></div>
 </header>
 <div class="redband" aria-hidden="true"><span class="en">VOICE</span><span class="ja">意見箱</span></div>
-<nav><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a></nav>
 <main>
   <div class="writehead"><label for="text">意見を書く</label><span id="count">残り 1000字</span></div>
   <textarea id="text" placeholder="困っていること、直してほしいこと、思いついたことなど" aria-describedby="count"></textarea>
-  <p id="who">お名前も一緒に届きます。</p>
-  <button type="button" id="send">送信</button>
+  <div class="slots" id="slots"></div>
+  <div class="divider" aria-hidden="true"></div>
+  <div class="picks">
+    <label id="shootLabel">📷 写真を撮る<input type="file" id="shoot" accept="image/*" capture="environment"></label>
+    <label id="albumLabel">🖼️ アルバムから<input type="file" id="album" accept="image/*" multiple></label>
+  </div>
+  <button type="button" id="send">送信する</button>
+  <p id="who">お名前と写真は管理者に届きます。<br>伝票や人の顔は写さないでください。</p>
   <div id="msg" role="status" aria-live="polite"></div>
 </main>
+<nav><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a></nav>
 <script>
 (function () {
   'use strict';
@@ -83,7 +107,7 @@
     var left = MAX - body().length;
     $('count').textContent = left >= 0 ? '残り ' + left + '字' : (-left) + '字多いです';
     $('count').classList.toggle('over', left < 0);
-    send.textContent = busy ? '送っています…' : '送信';
+    send.textContent = busy ? '送っています…' : '送信する';
     send.disabled = busy;
     text.readOnly = busy;
   }
@@ -95,6 +119,8 @@
   }
 
   function failText(error) {
+    if (error === 'photo') return '写真を送れませんでした。写真を消して、選び直してください。';
+    if (error === 'photo_save') return '写真を保存できませんでした。少し待って、もう一度「送信する」を押してください。';
     if (error === 'bad') return 'まだ使えません。管理者がサーバーを更新すると使えます。書いた文は残っています。';
     if (error === 'limit') return 'この端末から送れるのは1日10件までです。文をコピーしておき、明日送ってください。';
     if (error === 'full') return '今日の受付はいっぱいです。文をコピーしておき、明日送ってください。';
@@ -106,6 +132,54 @@
   }
   function fail(error) { busy = false; paint(); say(failText(error), 'error'); }
 
+  // 写真：長辺1280pxのJPEGにして、この画面にだけ持つ（blob: は CSP で表示できないので data: にする）
+  var MAXPHOTO = 3, photos = [];
+  function paintSlots() {
+    var box = $('slots'); box.textContent = '';
+    for (var i = 0; i < MAXPHOTO; i++) {
+      var d = document.createElement('div'); d.className = 'slot';
+      if (photos[i]) {
+        d.className += ' filled';
+        var img = document.createElement('img'); img.src = photos[i]; img.alt = (i + 1) + '枚目の写真';
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '×'; b.setAttribute('aria-label', (i + 1) + '枚目を消す');
+        b.addEventListener('click', (function (n) { return function () { photos.splice(n, 1); say(''); paintSlots(); }; })(i));
+        d.appendChild(img); d.appendChild(b);
+      } else d.textContent = '＋ ' + (i + 1) + '枚目';
+      box.appendChild(d);
+    }
+    var full = photos.length >= MAXPHOTO;
+    ['shoot', 'album'].forEach(function (id) { $(id).disabled = full; $(id + 'Label').classList.toggle('off', full); });
+  }
+  function shrink(file) {
+    return new Promise(function (ok, ng) {
+      var r = new FileReader();
+      r.onerror = ng;
+      r.onload = function () {
+        var img = new Image();
+        img.onerror = ng;
+        img.onload = function () {
+          var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', .75));
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function pick(e) {
+    var files = [].slice.call(e.target.files), room = MAXPHOTO - photos.length;
+    e.target.value = '';
+    if (files.length > room) say('写真は' + MAXPHOTO + '枚までです。先の' + room + '枚を入れます。', 'wait'); else say('');
+    files.slice(0, room).reduce(function (p, f) {
+      return p.then(function () { return shrink(f).then(function (u) { if (photos.length < MAXPHOTO) photos.push(u); paintSlots(); }); });
+    }, Promise.resolve()).catch(function () { say('この写真は読み込めませんでした。', 'error'); });
+  }
+  $('shoot').addEventListener('change', pick);
+  $('album').addEventListener('change', pick);
+  paintSlots();
+
   function submit() {
     if (busy) return;
     var t = body();
@@ -116,10 +190,14 @@
     keep();
     paint();
     say('送っています。このまま少し待ってください。', 'wait');
-    window.LPSAuth.send({ action: 'opinion', text: t, anonymous: false }).then(function (r) {
+    window.LPSAuth.send(photos.length
+      ? { action: 'opinion', text: t, anonymous: false, photos: photos.map(function (u) { return u.slice(u.indexOf(',') + 1); }) }
+      : { action: 'opinion', text: t, anonymous: false }).then(function (r) {
       if (r && r.ok) {
         busy = false;
         text.value = '';
+        photos.length = 0;
+        paintSlots();
         keep();
         paint();
         say('送りました。ありがとうございます。', 'ok');
