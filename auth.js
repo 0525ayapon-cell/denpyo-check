@@ -167,7 +167,9 @@
     // サーバーに「鍵が使えない」と言われたとき：ログイン画面に戻す
     relogin: function () { kick(session() ? 'revoked' : 'old'); },
     // いまの端末の人（管理者の入口を出すかどうかに使う。権限はサーバーが毎回確かめる）
-    info: function () { var s = session(); return s ? { email: s.email, admin: !!s.admin, owner: !!s.owner } : null; },
+    info: function () { var s = session(); return s ? { weekDone: !!(s.until && !blocked(s)), email: s.email, admin: !!s.admin, owner: !!s.owner } : null; },
+    // この端末からログアウトする（一覧と履歴はこの端末に残る。次に使うときはメールの番号でログインし直す）
+    logout: function () { try { localStorage.removeItem('lpsName'); } catch (e) {} kick(''); },
     // ログインと今週の番号が済んでから fn を呼ぶ
     ready: function (fn) { if (locked) waiters.push(fn); else fn(); }
   };

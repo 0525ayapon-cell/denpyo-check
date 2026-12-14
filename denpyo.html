@@ -402,7 +402,6 @@
   }
   /* 背の低い画面（アドレスバーのある小さめのスマホ）は、帯と一覧の行をつめてカメラを広くする */
   @media (max-width: 959px) and (max-height: 779px) {
-    body.tab-scan > .listbar { display: none; }
     body.tab-scan > .bar { height: calc(48px + env(safe-area-inset-top)); }
     body.tab-scan .bar .logo { height: 40px; width: 44px; }
     body.tab-scan > .redband { height: 20px; }
@@ -651,20 +650,96 @@
     #moreBtn.gear { width: 36px; height: 36px; margin-left: 4px; }
     #moreBtn.gear svg { width: 24px; height: 24px; }
   }
-  @media (max-width: 399px) {
-    body.tab-scan .bar, .bar { gap: 6px; padding-left: 8px; padding-right: 8px; }
-    body.tab-scan .bar h1, .bar h1 { font-size: 16px; white-space: nowrap; letter-spacing: 0; }
-    body.tab-scan .bar .company, .bar .company { font-size: 9.5px; white-space: nowrap; }
-    .bar .total b { font-size: 20px; }
-    .bar .total span { font-size: 10.5px; }
-    body.alldone .bar .total b { font-size: 16px; }
-  }
   /* 狭い画面：右上の数の幅を決めて、社名とアプリ名を切らさない。中くらいの高さ：カメラを 200px 以上残す */
-  @media (max-width: 399px) { .bar .total { flex: none; width: 112px; min-width: 0; padding-left: 0; padding-right: 0; } }
   @media (max-width: 959px) and (max-height: 779px) {
     body.tab-scan .verdict { height: 146px; }
     body.tab-scan .verdict .mark { height: 64px; grid-template-rows: 42px 16px; }
     body.tab-scan .verdict .mark .where b { font-size: 42px; line-height: 42px; height: 42px; }
+  }
+
+  /* ===== 画像案の形（試作） ===== */
+  .vover { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; pointer-events: none; }
+  .vacts { display: flex; gap: 6px; padding: 0 6px 6px; align-items: flex-end; }
+  .vacts .grow { flex: 1; }
+  .vacts .btn { pointer-events: auto; min-height: 40px; height: 40px; padding: 0 10px; font-size: 14px; background: #fff; white-space: nowrap; }
+  .vacts .btn.primary { background: var(--brand); color: #fff; min-width: 96px; font-size: 18px; }
+  .vover .state { margin: 0; padding: 2px 8px; background: rgba(0, 0, 0, .66); color: #fff; font-size: 12.5px; line-height: 16px; text-align: center; }
+  .vover .state:empty { display: none; }
+  .pickrow { display: none; }
+  @media (max-width: 959px) { body.tab-scan .dock .vtools[hidden] { visibility: hidden; } }
+  @media (max-width: 959px) {
+    body.tab-scan .vover .state { height: auto; max-height: 36px; }
+    body.tab-scan .viewer:not(.running)::before { content: ""; position: absolute; inset: 8px 12px; pointer-events: none; --c: var(--guide); background:
+      linear-gradient(var(--c), var(--c)) 0 0 / 34px 3px, linear-gradient(var(--c), var(--c)) 0 0 / 3px 34px,
+      linear-gradient(var(--c), var(--c)) 100% 0 / 34px 3px, linear-gradient(var(--c), var(--c)) 100% 0 / 3px 34px,
+      linear-gradient(var(--c), var(--c)) 0 100% / 34px 3px, linear-gradient(var(--c), var(--c)) 0 100% / 3px 34px,
+      linear-gradient(var(--c), var(--c)) 100% 100% / 34px 3px, linear-gradient(var(--c), var(--c)) 100% 100% / 3px 34px; background-repeat: no-repeat; }
+    body.tab-scan #p-scan > .sheet { gap: 4px; }
+
+    /* 結果：白い枠に「あり」の札、右に大きく置き場所 */
+    body.tab-scan .verdict, body.tab-scan .verdict.haspos { position: relative; height: 136px; }
+    body.tab-scan .verdict .mark, body.tab-scan .verdict.ok .mark, body.tab-scan .verdict.ng .mark, body.tab-scan .verdict.warn .mark { position: relative; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: center; gap: 4px; height: 84px; padding: 4px 8px; background: #fff; color: #000; border: 2px solid var(--ink); border-radius: 8px; }
+    body.tab-scan .verdict .mark strong, body.tab-scan .verdict.haspos .mark strong { font-size: 26px; line-height: 40px; height: 40px; padding: 0 14px; border-radius: 6px; background: #EEE; color: #555; }
+    body.tab-scan .verdict.ok .mark strong { background: var(--ok); color: #fff; }
+    body.tab-scan .verdict.ok .mark strong::before { content: "\2713"; margin-right: .2em; }
+    body.tab-scan .verdict.ng .mark strong { background: var(--ng); color: #fff; }
+    body.tab-scan .verdict.warn .mark strong { background: var(--warn); color: #000; }
+    body.tab-scan .verdict .mark > span { max-width: calc(100% - 96px); font-size: 11.5px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body.tab-scan .verdict:not(.haspos) .mark > span { max-width: 100%; }
+    body.tab-scan .verdict .mark .where { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); margin: 0; display: block; }
+    body.tab-scan .verdict .mark .where[hidden] { display: none; }
+    body.tab-scan .verdict .mark .where b { display: block; font-size: 52px; line-height: 56px; height: 56px; }
+    body.tab-scan .verdict .mark .where small { position: absolute; right: 100%; top: 6px; margin: 0 8px 0 0; max-width: none; font-size: 12.5px; line-height: 18px; opacity: 1; white-space: nowrap; }
+    body.tab-scan .verdict .body { height: 52px; padding: 4px 2px 0; }
+    body.tab-scan .masu .grp i { height: 28px; }
+    body.tab-scan .meta { margin-top: 2px; height: 16px; font-size: 11.5px; line-height: 16px; -webkit-line-clamp: 1; }
+    body.tab-scan .hold { position: absolute; left: 12px; right: 12px; top: 76px; height: 5px; padding: 0; }
+    body.tab-scan .hold span { display: none; }
+
+    /* 番号を直す → 赤い線 → 束 → 写真・動画 → カメラ */
+    body.tab-scan .dock { display: contents; }
+    body.tab-scan .dock .vtools, body.tab-scan .dock .vtools[hidden] { order: 3; flex: none; display: block !important; height: 44px; }
+    body.tab-scan .dock .vtools .btn { width: 100%; height: 44px; min-height: 44px; font-size: 18px; border: 2px solid var(--ink); border-radius: 8px; color: var(--ink); }
+    body.tab-scan .cbund { order: 4; }
+    body.tab-scan .pickrow { order: 5; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+    body.tab-scan .pickrow p { grid-column: 1 / -1; margin: 0; white-space: nowrap; overflow: hidden; }
+    body.tab-scan .picktitle { font-size: 13px; line-height: 16px; font-weight: 700; }
+    body.tab-scan .picknote { font-size: 10.5px; line-height: 14px; color: #444; }
+    body.tab-scan .pickrow .btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; min-height: 42px; padding: 0 4px; font-size: 14px; border: 2px solid var(--ink); border-radius: 6px; color: var(--ink); white-space: nowrap; }
+    body.tab-scan .pickrow svg { width: 20px; height: 20px; flex: none; }
+    body.tab-scan .dock .camacts { order: 6; flex: none; display: block; margin: 0; }
+    body.tab-scan .dock .camacts #holdBtn { display: none; }
+    body.tab-scan .dock .camacts #camBtn { width: 100%; height: 54px; min-height: 54px; font-size: 21px; border-radius: 8px; }
+  }
+  @media (max-width: 959px) and (max-height: 699px) {
+    body.tab-scan .picktitle, body.tab-scan .picknote { display: none; }
+    body.tab-scan .pickrow .btn { height: 38px; min-height: 38px; }
+    body.tab-scan .dock .camacts #camBtn { height: 46px; min-height: 46px; font-size: 19px; }
+    body.tab-scan .dock .vtools, body.tab-scan .dock .vtools[hidden] { height: 38px; }
+    body.tab-scan .dock .vtools .btn { height: 38px; min-height: 38px; }
+  }
+
+  /* 上：ロゴ・名前・残りの枚数 → 赤い帯 → 一覧の選択（右端に歯車） */
+  @media (max-width: 959px) {
+    body.tab-scan > .listbar { display: flex; align-items: center; flex-wrap: nowrap; height: 44px; padding: 0 12px; background: #F4F4F4; border-bottom: 1px solid var(--rule); }
+    body.tab-scan > .listbar select { height: 36px; min-height: 36px; font-size: 16px; }
+    body.tab-scan > .listbar > #moreBtn.gear { display: inline-flex !important; margin-left: auto; width: 36px; height: 36px; }
+    body:not(.tab-scan) > .listbar > #moreBtn.gear { display: none; }
+  }
+  @media (max-width: 959px) and (max-height: 699px) {
+    body.tab-scan > .listbar { height: 38px; }
+    body.tab-scan > .listbar select { height: 32px; min-height: 32px; }
+    body.tab-scan > .listbar > #moreBtn.gear { width: 32px; height: 32px; }
+  }
+  @media (max-width: 959px) { body.tab-scan .verdict .mark > span { max-width: calc(100% - 92px); font-size: 11px; line-height: 14px; white-space: normal; max-height: 28px; } body.tab-scan .verdict:not(.haspos) .mark > span { max-width: 100%; } }
+  /* カメラに重ねる部品は、出る・出ないで場所を変えない */
+  .vacts .btn[hidden] { display: inline-flex !important; visibility: hidden; }
+  @media (max-width: 959px) { body.tab-scan .vover .state { height: 36px; } body.tab-scan .vover .state:empty { display: block; visibility: hidden; } }
+  /* 中くらいまでの高さ：説明の行を省いて、カメラを 200px 以上残す */
+  @media (max-width: 959px) and (max-height: 779px) {
+    body.tab-scan .picktitle, body.tab-scan .picknote { display: none; }
+    body.tab-scan .pickrow .btn { height: 38px; min-height: 38px; }
+    body.tab-scan .dock .camacts #camBtn { height: 46px; min-height: 46px; font-size: 19px; }
   }
 </style>
 </head>
@@ -674,12 +749,12 @@
   <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>宅配伝票チェック</h1></div>
   <div class="listinfo" id="listinfo">一覧 <b>0</b> 件</div>
   <div class="total" id="total" role="status"><b id="totalMain">一覧なし</b><span id="totalSub"></span></div>
-  <button class="gear" id="moreBtn" type="button" aria-controls="more" aria-expanded="false" aria-label="写真・手入力・設定" title="写真・手入力・設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 </header>
 <div class="redband" aria-hidden="true"><span class="en" id="bandEn">SLIP CHECK</span><span class="ja" id="bandJa">伝票照合</span></div>
 <div class="listbar" id="listbar">
   <label>一覧 <select id="lsSel" aria-label="使う一覧を選ぶ"></select></label>
   <span class="capcount" id="capCount" title="この一覧に入っている伝票の数（1つの一覧は200件まで）">0/200件</span>
+  <button class="gear" id="moreBtn" type="button" aria-controls="more" aria-expanded="false" aria-label="写真・手入力・設定" title="写真・手入力・設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 </div>
 <nav class="tabs" role="tablist">
   <a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a>
@@ -702,6 +777,10 @@
         <button class="shape" id="shapeBtn" type="button" hidden>枠を縦に</button>
         <div class="perf" id="perf" hidden></div>
         <canvas class="still" id="stillCv" hidden></canvas>
+        <div class="vover">
+          <div class="vacts"><button class="btn" id="flipBtn" type="button" hidden>内カメに切り替え</button><button class="btn" id="torchBtn" hidden>ライト</button><span class="grow"></span><button class="btn primary next" id="nextBtn" type="button" hidden>次へ</button></div>
+          <p class="state" id="state" aria-live="polite"></p>
+        </div>
         <div class="donebadge" id="doneBadge" hidden><b>全部そろいました</b>原本を 1-1 から順に並べてください</div>
         <div class="vbadge" id="vBadge" aria-hidden="true" hidden></div>
       </div>
@@ -712,7 +791,6 @@
         <div class="cmiss" id="cbMiss"></div>
       </div>
       </div>
-      <p class="state" id="state" aria-live="polite"></p>
       <div class="verdict" id="verdict" aria-live="assertive">
         <div class="mark"><strong id="vMark">―</strong><span id="vSub">まだ読んでいません</span><div class="where" id="vWhere" hidden><b id="vPos"></b><small id="vPosSub"></small></div></div>
         <div class="body">
@@ -725,13 +803,16 @@
 
       <div class="dock" id="dock">
         <div class="vtools" id="vTools" hidden>
-          <button class="btn primary next" id="nextBtn" type="button" hidden>次へ</button>
           <button class="btn" id="fixBtn" type="button">番号を直す</button>
+        </div>
+        <div class="pickrow">
+          <p class="picktitle">写真・動画から読み取り</p>
+          <label class="btn" for="imageFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18v16H3V4zm2 2v12h14V6H5zm1 11 4-5 3 3.5 2-2.5 3 4H6zm9.500-7a1.5 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z"/></svg>写真から読み取り</label>
+          <label class="btn" for="videoFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h18v16H3V4zm2 1v2h2V5H5zm0 4v2h2V9H5zm0 4v2h2v-2H5zm0 4v2h2v-2H5zM17 5v2h2V5h-2zm0 4v2h2V9h-2zm0 4v2h2v-2h-2zm0 4v2h2v-2h-2zM10 8.500v7l6-3.500-6-3.500z"/></svg>動画から読み取り</label>
+          <p class="picknote">端末内の写真や動画から伝票番号を読み取ります</p>
         </div>
         <div class="actions camacts">
           <button class="btn primary" id="camBtn">カメラを起動</button>
-          <button class="btn" id="flipBtn" type="button" hidden>内カメに切り替え</button>
-          <button class="btn" id="torchBtn" hidden>ライト</button>
           <button class="btn" id="holdBtn" type="button" aria-haspopup="dialog" aria-controls="holdPanel">表示<wbr>時間</button>
         </div>
       </div>

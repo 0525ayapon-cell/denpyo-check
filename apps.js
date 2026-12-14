@@ -6,7 +6,8 @@
 window.LPS_APPS = [
   {
     name: '宅配伝票チェック',
-    desc: '伝票の番号を読んで、一覧と照らし合わせる',
+    desc: '伝票番号を読み取って一覧と照合する',
+    sub: '（カメラ・写真・動画）',
     url: 'denpyo.html',
     icon:
       '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">' +
@@ -25,7 +26,7 @@ window.LPS_APPS = [
   },
   {
     name: '意見箱',
-    desc: '困りごとや提案を送る',
+    desc: '困りごとや改善提案、写真を送る',
     url: 'iken.html',
     icon:
       '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">' +
@@ -37,5 +38,8 @@ window.LPS_APPS = [
       '<path d="M24 62h48v6H24z" fill="#222"/>' +
       '<path d="M34 77h28v5H34z" fill="#D90000"/>' +
       '</svg>'
-  }
+  },
+  // まだ無いアプリの場所（増やせることが分かるように置いている）
+  { name: '開発中', soon: true },
+  { name: '開発中', soon: true }
 ];

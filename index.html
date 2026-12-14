@@ -90,6 +90,38 @@
   .menu { flex: none; gap: 10px; height: auto; border-bottom: 0; border-top: 4px solid var(--brand); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   .menu a { height: 60px; border: 3px solid var(--ink); border-radius: 8px; font-size: 17px; }
   .menu a + a { border-left: 3px solid var(--ink); }
+
+  /* ===== 画像案の形（試作） ===== */
+  header { border-bottom: 1px solid var(--rule); margin: 0 12px; padding-left: 4px; padding-right: 4px; }
+  .who { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 4px 14px; font-size: 13px; }
+  .who-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .who-name b { font-size: 16px; }
+  .week { flex: none; border: 2px solid var(--brand); border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .week b { color: var(--brand); }
+  .redband { justify-content: flex-start; gap: 10px; height: 38px; background: var(--brand); }
+  .redband .en { font-size: 22px; font-weight: 700; }
+  .redband .ja { font-size: 14px; }
+  main { padding: 10px 12px; }
+  .app { gap: 4px; padding: 10px 6px; justify-content: center; }
+  .app svg { width: 72px; height: 72px; }
+  .app .desc { color: #222; line-height: 1.35; }
+  .app .sub { font-size: 11px; color: #555; }
+  .app.soon { border: 3px dashed #999; box-shadow: none; color: #666; min-height: 110px; }
+  .app.soon .desc { display: none; }
+  .soon-mark { position: absolute; top: 4px; right: 4px; font-size: 11px; font-weight: 700; color: #fff; background: #777; border-radius: 3px; padding: 0 5px; }
+  .menu { padding: 8px 12px; background: #F4F4F4; }
+  .menu a { height: 52px; gap: 8px; background: #fff; }
+  .menu svg { width: 22px; height: 22px; }
+  .foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); }
+  .foot button { height: 48px; border: 3px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); font: 700 17px var(--font); cursor: pointer; }
+  .foot button.back { border-color: var(--brand); color: var(--brand); }
+  .foot button:disabled { border-color: #CCC; color: #999; cursor: default; }
+  .ask { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .ask-box { background: #fff; max-width: 360px; width: 100%; border-top: 6px solid var(--brand); }
+  .ask-box p { margin: 14px 14px 6px; font-size: 15px; }
+  .ask-box .foot { border-top: 0; }
+  @media (max-height: 699px) { .app svg { width: 56px; height: 56px; } .app .name { font-size: 16px; } .app .desc { font-size: 11.5px; } }
+  @media (max-width: 399px) { .who { font-size: 11px; padding-left: 10px; padding-right: 10px; gap: 4px; } .who-name b { font-size: 14px; } .week { font-size: 11px; padding: 2px 6px; } }
 </style>
 </head>
 <body>
@@ -112,12 +144,15 @@
     </button>
   </div>
 </header>
+<div class="who"><span class="who-name" id="whoName"></span><span class="week" id="weekMark">✓ 今週の番号：<b>確認済</b></span></div>
 <div class="redband" aria-hidden="true"><span class="en">APPS</span><span class="ja">社内アプリ</span></div>
 <main>
   <ul class="apps" id="apps"></ul>
   <p class="reload-msg" id="reloadMsg" role="status"></p>
 </main>
-<nav class="menu"><a href="mypage.html" id="mypageLink">マイページ</a><a href="admin.html" id="adminLink" class="off">管理者画面</a></nav>
+<nav class="menu"><a href="mypage.html" id="mypageLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zm0 14a8 8 0 0 1-5.500-2.200C7.800 16 9.700 15 12 15s4.200 1 5.500 2.800A8 8 0 0 1 12 20z"/></svg>マイページ</a><a href="admin.html" id="adminLink" class="off"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5.200 3.400 9.500 8 11 4.600-1.500 8-5.800 8-11V5l-8-3zm0 6.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7z"/></svg>管理者画面</a></nav>
+<div class="foot"><button type="button" class="back" id="hubBack">‹ 戻る</button><button type="button" id="logoutBtn">ログアウト</button></div>
+<div class="ask" id="outAsk" role="dialog" aria-modal="true" aria-label="ログアウトの確認" hidden><div class="ask-box"><p>ログアウトしますか。<br>次に使うときは、メールの番号でログインし直します。一覧と履歴は、この端末に残ります。</p><div class="foot"><button type="button" id="outNo">やめる</button><button type="button" class="back" id="outYes">ログアウト</button></div></div></div>
 <div class="news" id="newsPanel" role="dialog" aria-modal="true" aria-labelledby="newsTitle" hidden>
   <div class="news-box">
     <div class="news-head"><h2 id="newsTitle">お知らせ</h2><button type="button" class="news-close" id="newsClose">閉じる</button></div>
@@ -140,18 +175,48 @@
     document.getElementById('mypageLink').classList.toggle('off', !window.LPSAuth);
     document.getElementById('adminLink').classList.toggle('off', !(info && info.admin));
   }
+  // ログイン中の人の名前（サーバーに聞いて、この端末に覚える）と、今週の番号
+  function paintWho() {
+    var info = window.LPSAuth && window.LPSAuth.info && window.LPSAuth.info();
+    var name = '';
+    try { name = localStorage.getItem('lpsName') || ''; } catch (e) {}
+    var el = document.getElementById('whoName');
+    el.textContent = '';
+    if (info) {
+      var b = document.createElement('b'); b.textContent = name || info.email; el.appendChild(b);
+      el.appendChild(document.createTextNode(' さん（ログイン中）'));
+    }
+    document.getElementById('weekMark').style.visibility = info && info.weekDone ? '' : 'hidden';
+    document.getElementById('logoutBtn').disabled = !info;
+  }
+  window.addEventListener('lpsauth', paintWho);
+  paintWho();
+  if (window.LPSAuth) window.LPSAuth.ready(function () {
+    window.LPSAuth.send({ action: 'me' }).then(function (r) {
+      if (r && r.ok && r.name) { try { localStorage.setItem('lpsName', r.name); } catch (e) {} paintWho(); }
+    }, function () {});
+  });
+  var back = document.getElementById('hubBack');
+  back.disabled = history.length < 2;
+  back.addEventListener('click', function () { history.back(); });
+  var ask = document.getElementById('outAsk');
+  document.getElementById('logoutBtn').addEventListener('click', function () { ask.hidden = false; document.getElementById('outNo').focus(); });
+  document.getElementById('outNo').addEventListener('click', function () { ask.hidden = true; });
+  document.getElementById('outYes').addEventListener('click', function () { window.LPSAuth.logout(); });
   window.addEventListener('lpsauth', paintMenu);
   paintMenu();
 
   var list = document.getElementById('apps');
   (window.LPS_APPS || []).forEach(function (app) {
     var li = document.createElement('li');
-    var a = document.createElement('a');
-    a.className = 'app'; a.href = app.url;
+    var a = document.createElement(app.soon ? 'div' : 'a');
+    a.className = app.soon ? 'app soon' : 'app';
+    if (app.soon) a.setAttribute('aria-disabled', 'true'); else a.href = app.url;
     a.innerHTML = app.icon || ''; // apps.js に書いた SVG
     var name = document.createElement('span'); name.className = 'name'; name.textContent = app.name;
     var desc = document.createElement('span'); desc.className = 'desc'; desc.textContent = app.desc || '';
     a.appendChild(name); a.appendChild(desc);
+    if (app.sub) { var sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = app.sub; a.appendChild(sub); }
     li.appendChild(a); list.appendChild(li);
   });
 
