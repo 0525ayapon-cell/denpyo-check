@@ -938,6 +938,13 @@
     return { numbers: numbers, bad: bad };
   }
 
+  // 保存期間より古い読み取りの記録を外す。days が正の数でなければ、そのまま返す（何も消さない）
+  function pruneHistory(history, days, now) {
+    if (typeof days !== 'number' || !(days > 0)) return history;
+    var from = now - days * 86400000;
+    return history.filter(function (h) { return !(h.t < from); });
+  }
+
   return {
     fixInput: fixInput,
     parseCSV: parseCSV,
@@ -982,6 +989,7 @@
     scanGray: scanGray,
     rgbaToGray: rgbaToGray,
     buildIndex: buildIndex,
+    pruneHistory: pruneHistory,
     toCSV: toCSV
   };
 });

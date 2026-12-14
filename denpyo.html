@@ -8,6 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: https://script.google.com https://script.googleusercontent.com; img-src 'self' blob: data:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
+<script src="testlog.js"></script>
 <title>宅配伝票チェック</title>
 <style>
   /* 見た目はリプス・ワークス風：白い地・赤・明朝の見出し・角は丸めない */
@@ -778,6 +779,7 @@
           <tbody id="histBody"></tbody>
         </table>
       </div>
+      <p class="muted" id="histKeep" hidden></p>
       <p class="muted" id="histEmpty">まだありません。読み取ると、ここに1件ずつ残ります。同じ番号は1回だけ残します。</p>
       <div class="actions">
         <button class="btn small" id="histCsv" type="button">CSV で保存</button>
@@ -1232,6 +1234,10 @@
     shownAt[n] = now;
     var ok = !!listIndex[n];
     var before = seen[n];
+    if (window.LPSTest) { // 試験の記録：番号は入れない
+      var took = /約 ([\d.]+) 秒/.exec(extra || '');
+      window.LPSTest.add('read', { via: via, hit: ok, again: !!before, sec: took ? Number(took[1]) : null, check: !!note });
+    }
     if (before) {
       var at0 = paintVerdict(n, 'again', timeStr(before.t) + ' に読んだ番号です（履歴には足しません）', before.note);
       if (at0) sayPos('よみとりずみ ' + C.bundleSpeech(posOf[n]), at0.label);
@@ -1713,6 +1719,7 @@
   // 検算の合わない候補だけ見えた・何も読めなかった伝票は、画像つきで「読めなかった」として残す。
   // 同じ伝票（候補が同じか1桁〜2桁ちがい・候補なしなら続けて6秒以内）は1件にまとめる。残す数は設定（maxUnread）で、あふれたら古いほうから消す
   function addUnread(hint, img, via) {
+    if (window.LPSTest) window.LPSTest.add('unread', { via: via, hasHint: !!hint });
     var cap = settings.maxUnread;
     if (!(cap > 0)) return null;
     var now = Date.now();
@@ -1854,6 +1861,7 @@
     });
   });
   renderList(); renderHistory(); updateUndo();
+
 
   // 一覧ファイルの読み込み
   $('listFile').addEventListener('change', function (e) {
@@ -2133,6 +2141,26 @@
     });
   });
   renderLists();
+
+  // ---------- 履歴の保存期間（管理者が決める。サーバーから届いた日数は lps.keepDays に残る） ----------
+  function keepDays() { try { return Number(JSON.parse(localStorage.getItem('lps.keepDays'))) || 0; } catch (e) { return 0; } }
+  function applyKeep() {
+    var days = keepDays(), now = Date.now();
+    $('histKeep').hidden = !days;
+    $('histKeep').textContent = days ? days + '日より前の記録は、自動で消えます（管理者の設定）。' : '';
+    if (!days || !C.pruneHistory) return; // 古い部品が残っている間は何もしない
+    var kept = C.pruneHistory(history, days, now);
+    if (kept.length !== history.length) { history = kept; lastShown = null; commitHistory(); }
+    lsMeta.items.forEach(function (x) { // 使っていない一覧に預けてある履歴も同じ
+      if (x.id === lsMeta.active) return;
+      var st = store.get('L.' + x.id, null);
+      if (!st || !Array.isArray(st.history)) return;
+      var k = C.pruneHistory(st.history, days, now);
+      if (k.length !== st.history.length) { st.history = k; store.set('L.' + x.id, st); }
+    });
+  }
+  applyKeep();
+  window.addEventListener('lps-keep', applyKeep);
 
   // ---------- 表をコピー（タブ区切り。Excel にそのまま貼れる） ----------
   var lastCopy = '';
@@ -3067,6 +3095,7 @@
       return Promise.resolve(false);
     }
     setState('カメラを起動しています…');
+    var askedAt = Date.now();
     if (settings.ocr) getReader().catch(function () {}); // 文字認識の部品を先に読み始める
     var track;
     return openStream(pref).then(function (s) {
@@ -3086,6 +3115,7 @@
       camInfo.mirrored = camInfo.facing === 'user';
       cam = { facing: camInfo.facing, id: pref.id || null }; saveCam();
       running = 'camera';
+      if (window.LPSTest) window.LPSTest.add('camera', { ms: Date.now() - askedAt, history: history.length, rows: list.length, lists: lsMeta.items.length });
       $('empty').hidden = true; $('guide').hidden = false; $('shapeBtn').hidden = false; setShape(shape); $('viewer').classList.add('running');
       $('viewer').classList.toggle('mirror', camInfo.mirrored); // 表示だけ反転。grabTo は video の元の画素を写すので読み取りは反転しない
       $('camBtn').textContent = 'カメラを止める'; $('camBtn').classList.remove('primary');
@@ -3096,6 +3126,7 @@
       return true;
     }).catch(function (err) {
       stopAll();
+      if (window.LPSTest) window.LPSTest.add('cameraError', { msg: err && err.name });
       setState(err && err.name === 'NotAllowedError' ? 'カメラの使用が許可されませんでした。ブラウザの設定でカメラを許可してください' : 'カメラを起動できませんでした（' + (err && err.name || err) + '）。「撮影して読む」は使えます');
       return false;
     });

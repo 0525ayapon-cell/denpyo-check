@@ -8,6 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
+<script src="testlog.js"></script>
 <title>管理者画面｜リプス・ワークス</title>
 <style>
   :root {
@@ -64,6 +65,14 @@
   #more { display: block; width: 100%; height: 48px; margin-top: 10px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-weight: 700; }
 
   /* 確かめる小窓：ボタンの場所は固定 */
+  .sh { font-size: 16px; margin: 16px 0 4px; }
+  .note { font-size: 13px; line-height: 20px; margin: 0 0 8px; color: #444; }
+  .pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+  .pick.two { grid-template-columns: 1fr 1fr; }
+  .pick button { height: 48px; padding: 0; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .pick button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .pick button:disabled { border-color: #CCC; background: #EEE; color: #666; }
+  #testText { width: 100%; box-sizing: border-box; font-size: 12px; }
   .ask { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .ask[hidden] { display: none; }
   .ask-box { width: 100%; max-width: 360px; background: #fff; border-top: 6px solid var(--brand); padding: 14px; }
@@ -84,6 +93,7 @@
   <a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a>
   <button type="button" id="tabUsers" aria-pressed="true">利用者</button>
   <button type="button" id="tabLog" aria-pressed="false">ログ</button>
+  <button type="button" id="tabSet" aria-pressed="false">設定</button>
   <button type="button" id="reload">更新</button>
 </nav>
 <div id="msg" role="status" aria-live="polite"></div>
@@ -92,6 +102,28 @@
   <div id="logArea" hidden>
     <ul id="logs"></ul>
     <button type="button" id="more" hidden>もっと見る</button>
+  </div>
+  <div id="setArea" hidden>
+    <h2 class="sh">履歴の保存期間</h2>
+    <p class="note">各端末の、読み取りの履歴です。期間を過ぎた記録は自動で消え、元に戻せません。一覧は消えません。</p>
+    <div class="pick" id="keepPick">
+      <button type="button" data-days="0" aria-pressed="false">消さない</button>
+      <button type="button" data-days="90" aria-pressed="false">90日</button>
+      <button type="button" data-days="30" aria-pressed="false">30日</button>
+      <button type="button" data-days="7" aria-pressed="false">7日</button>
+    </div>
+    <h2 class="sh">試験モード（この端末だけ）</h2>
+    <p class="note">開く速さ、読み取りの結果、エラーをこの端末に残します。伝票番号・画像・名前は残しません。どこにも送りません。「記録をコピー」を押して、貼り付けて伝えてください。</p>
+    <div class="pick two">
+      <button type="button" id="testOn" aria-pressed="false">オン</button>
+      <button type="button" id="testOff" aria-pressed="true">オフ</button>
+    </div>
+    <p class="note" id="testCount"></p>
+    <div class="pick two">
+      <button type="button" id="testCopy">記録をコピー</button>
+      <button type="button" id="testClear">記録を消す</button>
+    </div>
+    <textarea id="testText" readonly hidden rows="8"></textarea>
   </div>
 </main>
 <div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText" hidden>
@@ -141,7 +173,7 @@
     });
   }
   function lockButtons(v) {
-    Array.prototype.forEach.call(document.querySelectorAll('.acts button, #reload, #tabUsers, #tabLog, #more'), function (b) { b.disabled = v; });
+    Array.prototype.forEach.call(document.querySelectorAll('.acts button, #keepPick button, #reload, #tabUsers, #tabLog, #tabSet, #more'), function (b) { b.disabled = v; });
   }
 
   var ORDER = { '申請中': 0, '承認': 1, '停止': 2, '却下': 3 };
@@ -209,6 +241,7 @@
     if (!p) return;
     say('送っています。', 'wait');
     ask(p, function (r) {
+      if (p.op === 'keep') { keep = r.keepDays; paintSet(); say('履歴の保存期間を「' + keepName(keep) + '」にしました。', 'ok'); return; }
       users = r.users;
       var top = $('main').scrollTop;
       paintUsers();
@@ -251,13 +284,55 @@
     tab = name;
     $('tabUsers').setAttribute('aria-pressed', String(name === 'users'));
     $('tabLog').setAttribute('aria-pressed', String(name === 'log'));
+    $('tabSet').setAttribute('aria-pressed', String(name === 'set'));
+    $('setArea').hidden = name !== 'set';
     $('users').hidden = name !== 'users';
     $('logArea').hidden = name !== 'log';
     $('main').scrollTop = 0;
-    if (name === 'users') loadUsers(); else loadLog(false);
+    if (name === 'users') loadUsers(); else if (name === 'log') loadLog(false); else loadSet();
   }
+  // ---------- 設定 ----------
+  var keep = null; // サーバーの今の保存期間（日）
+  function keepName(d) { return d ? d + '日' : '消さない'; }
+  function paintSet() {
+    Array.prototype.forEach.call($('keepPick').children, function (b) { b.setAttribute('aria-pressed', String(keep === Number(b.getAttribute('data-days')))); });
+    var T = window.LPSTest;
+    $('testOn').setAttribute('aria-pressed', String(!!T && T.on()));
+    $('testOff').setAttribute('aria-pressed', String(!T || !T.on()));
+    $('testCount').textContent = T ? '残っている記録：' + T.count() + '件' : '画面の更新ボタンを押すと使えます。';
+  }
+  function loadSet() {
+    keep = null; paintSet();
+    say('読み込んでいます。', 'wait');
+    ask({ op: 'list' }, function (r) {
+      if (typeof r.keepDays !== 'number') { say(failText('bad'), 'error'); return; }
+      keep = r.keepDays; paintSet();
+      say('履歴の保存期間は「' + keepName(keep) + '」です。');
+    });
+  }
+  Array.prototype.forEach.call($('keepPick').children, function (b) {
+    b.addEventListener('click', function () {
+      var d = Number(b.getAttribute('data-days'));
+      if (busy || keep === null || d === keep) return;
+      pending = { op: 'keep', days: d };
+      $('askText').textContent = d ? '全員の端末で、' + d + '日より前の読み取り履歴が自動で消えます。元に戻せません。よろしいですか。' : '読み取り履歴を消さないようにしますか。';
+      $('ask').hidden = false;
+      $('askNo').focus();
+    });
+  });
+  $('testOn').addEventListener('click', function () { if (window.LPSTest) { window.LPSTest.set(true); paintSet(); say('試験モードをオンにしました。この端末の動きを記録します。', 'ok'); } });
+  $('testOff').addEventListener('click', function () { if (window.LPSTest) { window.LPSTest.set(false); paintSet(); say('試験モードをオフにしました。', 'ok'); } });
+  $('testClear').addEventListener('click', function () { if (window.LPSTest) { window.LPSTest.clear(); $('testText').hidden = true; paintSet(); say('記録を消しました。', 'ok'); } });
+  $('testCopy').addEventListener('click', function () {
+    if (!window.LPSTest) return;
+    var text = window.LPSTest.text('画面 ' + window.innerWidth + 'x' + window.innerHeight + ' / ' + navigator.userAgent);
+    var fallback = function () { var t = $('testText'); t.hidden = false; t.value = text; t.focus(); t.select(); say('下の文を長押しして、コピーしてください。', 'error'); };
+    if (!navigator.clipboard) return fallback();
+    navigator.clipboard.writeText(text).then(function () { say('コピーしました。貼り付けて伝えてください。', 'ok'); }, fallback);
+  });
   $('tabUsers').addEventListener('click', function () { show('users'); });
   $('tabLog').addEventListener('click', function () { show('log'); });
+  $('tabSet').addEventListener('click', function () { show('set'); });
   $('reload').addEventListener('click', function () { show(tab); });
   $('more').addEventListener('click', function () { loadLog(true); });
 

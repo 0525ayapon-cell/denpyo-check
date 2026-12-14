@@ -116,6 +116,10 @@
       setWeek(now, r.week);
       now.admin = !!r.admin; now.owner = !!r.owner;
       write(STORE, now);
+      if (typeof r.keepDays === 'number') { // 前の版のサーバーには無い。無ければ前の値のまま
+        write('lps.keepDays', r.keepDays);
+        window.dispatchEvent(new Event('lps-keep'));
+      }
       if (r.week && list.length) { // 前の版のサーバー（week が無い）のときは、残しておいて後で送る
         var rest = read(OPENS);
         write(OPENS, Array.isArray(rest) && rest.length > list.length ? rest.slice(list.length) : null);
