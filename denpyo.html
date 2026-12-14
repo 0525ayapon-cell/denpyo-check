@@ -285,6 +285,8 @@
   .cbund .cc i.unres { background: #FDECEC; color: #B3261E; border-color: #B3261E; }
   .cbund .cc i.none { border-color: transparent; background: none; }
   .cbund .cstate { font-size: 14px; text-align: center; color: #5A6478; }
+  .cbund .cstate.nolist { grid-column: 1 / -1; }
+  body.tab-scan .cbund .cstate.nolist + .cmiss { display: none; }
   .cbund .cstate.complete { color: #fff; background: var(--ok); border-radius: 3px; padding: 3px 0; font-weight: 700; }
   .cbund .cmiss { font-size: 13px; color: #B3261E; text-align: center; margin-top: 2px; }
   @media (min-width: 960px) { .camrow { grid-template-columns: minmax(0, 1fr) 210px; align-items: start; } }
@@ -1586,7 +1588,7 @@
     $('bandJa').textContent = all ? '全部そろいました' : '伝票照合';
     $('doneBadge').hidden = !all;
     $('empty').innerHTML = !total
-      ? 'はじめに、上の「一覧」を押して<br>一覧表を読み込んでください。'
+      ? '使い方<br>1. 上の「一覧」で一覧表を読み込む<br>2.「カメラを起動」を押す<br>3. 伝票を映して、あり・なしを見る'
       : '1.「カメラを起動」を押す<br>2. 伝票番号を黄色い枠に入れる<br>3. 出た場所に原本を置く（2-7＝2束目の7枚目）';
     if (all && wasAllDone === false) toast('全部そろいました。原本を 1-1 から順に並べてください');
     wasAllDone = all;
@@ -1596,7 +1598,7 @@
     renderTotal(sm);
     var box = $('camBund');
     if (!sm.bundles.length) {
-      $('cbName').textContent = '―'; $('cbCells').innerHTML = ''; $('cbState').textContent = '一覧がありません（上の「一覧」で読み込む）'; $('cbMiss').textContent = '';
+      $('cbName').textContent = '―'; $('cbCells').innerHTML = ''; $('cbState').textContent = '一覧がありません（上の「一覧」で読み込む）'; $('cbState').className = 'cstate nolist'; $('cbMiss').textContent = '';
       $('cbPrev').disabled = $('cbNext').disabled = true; box.dataset.bundle = '';
       return;
     }

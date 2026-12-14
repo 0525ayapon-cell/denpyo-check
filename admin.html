@@ -152,6 +152,7 @@
     if (u.status === '申請中') { first = ['approve', '承認', true]; second = ['reject', '却下']; }
     else if (u.status === '承認' && mayStop) first = ['stop', '停止'];
     else if (u.status === '停止' && mayStop) first = ['resume', '再開'];
+    else if (u.status === '却下') first = ['approve', '承認'];
     if (owner && !u.owner) {
       if (u.admin) third = ['revoke', '管理解除'];
       else if (u.status === '承認') third = ['grant', '管理者に'];
