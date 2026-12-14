@@ -136,6 +136,8 @@
   /* 束の進み具合：10マスの帯（伝票番号のます目と同じ罫） */
   .bsum { display: flex; flex-wrap: wrap; gap: 18px; font-size: 15px; margin: 2px 0 10px; }
   .bsum b { font-family: var(--num); font-size: 20px; }
+  .bsum .jump { font: inherit; min-height: 44px; margin: 0; padding: 0 12px; background: #fff; border: 1.5px solid var(--brand); color: var(--brand); border-radius: 4px; font-weight: 700; cursor: pointer; }
+  #bundMissWrap .scroll { max-height: none; }
   .bundles { display: grid; gap: 6px; }
   .brow { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 3.4em; align-items: center; gap: 8px; }
   .brow .bname { font-weight: 700; color: var(--ink); font-family: var(--num); font-variant-numeric: tabular-nums; }
@@ -543,6 +545,33 @@
     body.tab-scan .dock .camacts { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, .9fr) minmax(0, .95fr); gap: 5px; }
     body.tab-scan .dock .camacts .btn { white-space: normal; word-break: keep-all; text-align: center; line-height: 1.15; font-size: 12.5px; padding: 2px 1px; }
     body.tab-scan .dock .camacts #flipBtn { word-break: normal; font-size: 12px; }
+
+    /* 「カメラを起動」は画面の幅いっぱい。位置と大きさは状態で変わらない */
+    body.tab-scan .dock { height: 151px; grid-template-rows: 48px 98px; }
+    body.tab-scan .dock .camacts { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 54px 38px; }
+    body.tab-scan .dock .camacts #camBtn { grid-column: 1 / -1; height: 54px; min-height: 54px; font-size: 19px; }
+    body.tab-scan .dock .camacts .btn:not(#camBtn) { height: 38px; min-height: 38px; }
+    /* 束の送りボタンも押しやすく */
+    body.tab-scan .cbund { height: 74px; grid-template-rows: 30px 24px 16px; }
+    body.tab-scan .cbund .chead button { min-height: 30px; height: 30px; min-width: 96px; font-size: 24px; line-height: 26px; border: 1px solid var(--rule); border-radius: 4px; }
+    /* 履歴：「読み方」「あり・なし」が縦に並ばないように、すき間を詰める */
+    #p-hist .sheet { padding-left: 8px; padding-right: 8px; }
+    #p-hist table { font-size: 13px; }
+    #p-hist th, #p-hist td { padding-left: 3px; padding-right: 3px; }
+    #p-hist .tag.ok, #p-hist .tag.ng { white-space: nowrap; padding: 1px 4px; }
+    #p-hist th:nth-child(3) { white-space: nowrap; }
+    #p-hist th:nth-child(5), #histBody td:nth-child(5) { min-width: 5.6em; word-break: keep-all; font-size: 12px; }
+    #histBody td.num { font-size: 13.5px; }
+    #histBody td:first-child { font-size: 12px; }
+  }
+  @media (max-width: 959px) and (max-height: 779px) {
+    body.tab-scan .dock { height: 130px; grid-template-rows: 44px 82px; row-gap: 4px; }
+    body.tab-scan .dock .vtools .btn { height: 44px; min-height: 44px; }
+    body.tab-scan .dock .camacts { grid-template-rows: 46px 32px; row-gap: 4px; }
+    body.tab-scan .dock .camacts #camBtn { height: 46px; min-height: 46px; }
+    body.tab-scan .dock .camacts .btn:not(#camBtn) { height: 32px; min-height: 32px; }
+    body.tab-scan .cbund { height: 68px; grid-template-rows: 24px 24px 16px; }
+    body.tab-scan .cbund .chead button { min-height: 24px; height: 24px; font-size: 20px; line-height: 20px; }
   }
 </style>
 </head>
@@ -1636,8 +1665,12 @@
     renderCamBund(sm);
     var grid = $('bundGrid'); grid.innerHTML = '';
     $('bundSum').innerHTML = list.length
-      ? '<span>完了 <b>' + sm.completeCount + '</b> / ' + sm.bundles.length + ' 束</span><span>読んだ <b>' + sm.done + '</b> / ' + list.length + ' 枚</span><span>足りない <b>' + sm.missing.length + '</b> 枚</span>'
+      ? '<span>完了 <b>' + sm.completeCount + '</b> / ' + sm.bundles.length + ' 束</span><span>読んだ <b>' + sm.done + '</b> / ' + list.length + ' 枚</span>' + (sm.done && sm.missing.length
+          ? '<button type="button" class="jump" id="bundJump">足りない <b>' + sm.missing.length + '</b> 枚を見る ↓</button>'
+          : '<span>足りない <b>' + sm.missing.length + '</b> 枚</span>')
       : '';
+    var jump = $('bundJump');
+    if (jump) jump.addEventListener('click', function () { $('bundMissWrap').scrollIntoView({ block: 'start' }); });
     $('bundNote').textContent = list.length
       ? '一覧の上から10件ずつを1束にします（1-1〜1-10、2-1〜2-10…）。読んだ伝票はマスが緑になります。'
       : 'まだ一覧がありません。「一覧」で Excel・CSV か一覧表の写真を読み込むと、上から10件ずつの束に分けます。';
