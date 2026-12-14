@@ -27,6 +27,13 @@
   .redband { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 16px; background: var(--band); color: #fff; }
   .redband .en { font-family: var(--mincho); font-size: 18px; letter-spacing: .08em; }
   .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+  /* マイページと管理者画面の入口。管理者の入口は、出ても出なくても場所が変わらない */
+  .menu { display: grid; grid-template-columns: 1fr 1fr; height: 49px; border-bottom: 1px solid var(--rule); }
+  .menu a { display: flex; align-items: center; justify-content: center; color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .menu a + a { border-left: 1px solid var(--rule); }
+  .menu a:active { background: #F4F4F4; }
+  .menu a:focus-visible { outline: 3px solid #FFB400; outline-offset: -3px; }
+  .menu a.off { visibility: hidden; }
   main { max-width: 720px; margin: 0 auto; padding: 24px 16px 40px; }
   .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }
   .apps li { display: flex; }
@@ -35,7 +42,7 @@
   .app:active { background: #F4F4F4; }
   .app:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
   .app svg { width: 104px; height: 104px; display: block; }
-  .app .name { font-family: var(--mincho); font-size: 20px; font-weight: 700; line-height: 1.35; }
+  .app .name { font-family: var(--mincho); font-size: 20px; font-weight: 700; line-height: 1.35; word-break: auto-phrase; }
   .app .desc { font-size: 13px; color: #555; word-break: auto-phrase; }
   .tools { flex: none; display: flex; gap: 8px; margin-left: auto; }
   .tool { position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 2px solid var(--brand); border-radius: 0; background: #fff; color: var(--brand); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -93,6 +100,7 @@
   </div>
 </header>
 <div class="redband" aria-hidden="true"><span class="en">APPS</span><span class="ja">社内アプリ</span></div>
+<nav class="menu"><a href="mypage.html" id="mypageLink">マイページ</a><a href="admin.html" id="adminLink" class="off">管理者画面</a></nav>
 <main>
   <ul class="apps" id="apps"></ul>
   <p class="reload-msg" id="reloadMsg" role="status"></p>
@@ -112,6 +120,15 @@
   var hide = function () { logo.style.visibility = 'hidden'; }; // 読めなくても場所は変えない
   logo.addEventListener('error', hide);
   if (logo.complete && !logo.naturalWidth) hide();
+
+  // 管理者の入口は、サーバーに「管理者」と言われた端末にだけ出す（操作の権限はサーバーが毎回確かめる）
+  function paintMenu() {
+    var info = window.LPSAuth && window.LPSAuth.info && window.LPSAuth.info();
+    document.getElementById('mypageLink').classList.toggle('off', !window.LPSAuth);
+    document.getElementById('adminLink').classList.toggle('off', !(info && info.admin));
+  }
+  window.addEventListener('lpsauth', paintMenu);
+  paintMenu();
 
   var list = document.getElementById('apps');
   (window.LPS_APPS || []).forEach(function (app) {
@@ -184,7 +201,7 @@
     // まず一覧を取り直し、そこに書かれたアプリのページも取り直す
     get('apps.js').then(function (text) {
       var pages = (text.match(/url:\s*'[^']+'/g) || []).map(function (m) { return m.split("'")[1]; });
-      var files = ['./', 'index.html', 'news.js', 'auth.js', 'auth-config.js', 'denpyo-core.js', 'denpyo-worker.js', 'paddle-ocr.js', 'paddle-worker.js'];
+      var files = ['./', 'index.html', 'mypage.html', 'admin.html', 'news.js', 'auth.js', 'auth-config.js', 'denpyo-core.js', 'denpyo-worker.js', 'paddle-ocr.js', 'paddle-worker.js'];
       return Promise.all(files.concat(pages).map(get));
     }).then(function () {
       try { sessionStorage.setItem('lpsReloaded', '1'); } catch (e) {}

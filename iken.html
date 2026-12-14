@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-app-name="意見箱">
+<html lang="ja" data-app-name="意見箱" data-app-id="iken">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
@@ -126,6 +126,7 @@
         return;
       }
       if (r && r.error === 'auth') { keep(); window.LPSAuth.relogin(); return; }
+      if (r && r.error === 'week') { keep(); busy = false; paint(); say(''); return; } // 今週の番号の画面が上に出る（書いた文は残る）
       fail(r && r.error);
     }, function () { fail(navigator.onLine === false ? 'offline' : 'network'); });
   }

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja" data-app-name="マイページ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#ffffff">
+<!-- 外への通信はログインの確認と名前の保存だけに絞る -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<title>マイページ｜リプス・ワークス</title>
+<style>
+  :root {
+    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
+    --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  html, body { margin: 0; }
+  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+  .bar { display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
+  .logo { flex: none; width: 44px; height: 44px; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
+  .company { font-size: 11px; color: #444; white-space: nowrap; }
+  h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
+  .redband { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
+  .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
+  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  nav { display: flex; height: 41px; border-bottom: 1px solid var(--rule); }
+  .back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+  /* すべて固定の高さ。編集の前後で、どの部品も動かない */
+  main { max-width: 480px; margin: 0 auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  label, .label { display: block; height: 22px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #name { display: block; width: 100%; height: 52px; border: 2px solid var(--ink); background: #fff; color: #000; padding: 0 12px; font: inherit; font-size: 19px; -webkit-appearance: none; appearance: none; }
+  #name[readonly] { border-color: transparent; border-bottom-color: var(--rule); padding: 0 2px; }
+  .label { margin-top: 14px; }
+  #mail { height: 48px; margin: 0; font-size: 15px; line-height: 24px; word-break: break-all; overflow: hidden; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .btns button { height: 52px; border: 2px solid var(--brand); background: var(--brand); color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+  .btns #cancel { background: #fff; color: var(--brand); }
+  .btns button:disabled { border-color: #CCC; background: #EEE; color: #666; cursor: default; }
+  .off { visibility: hidden; }
+  #msg { height: 78px; margin: 12px 0 0; padding: 6px 10px; border-left: 4px solid transparent; font-size: 14px; line-height: 22px; overflow: hidden; }
+  #msg[data-kind="wait"] { border-left-color: #888; background: #F4F4F4; }
+  #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
+  #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
+  #name:focus-visible, button:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="logo"><img id="logoImg" src="img/logo.png" alt=""></span>
+  <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>マイページ</h1></div>
+</header>
+<div class="redband" aria-hidden="true"><span class="en">MY PAGE</span><span class="ja">マイページ</span></div>
+<nav><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a></nav>
+<main>
+  <form id="form" novalidate>
+    <label for="name">お名前</label>
+    <input id="name" type="text" autocomplete="name" maxlength="40" enterkeyhint="done" readonly>
+    <span class="label">メールアドレス</span>
+    <p id="mail"></p>
+    <div class="btns">
+      <button type="submit" id="edit" disabled>編集</button>
+      <button type="button" id="cancel" class="off">やめる</button>
+    </div>
+  </form>
+  <div id="msg" role="status" aria-live="polite"></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var nameIn = $('name'), edit = $('edit'), cancel = $('cancel');
+  var saved = '', editing = false, busy = false, loaded = false;
+
+  var logo = $('logoImg');
+  var hide = function () { logo.style.visibility = 'hidden'; };
+  logo.addEventListener('error', hide);
+  if (logo.complete && !logo.naturalWidth) hide();
+
+  function say(t, kind) { var m = $('msg'); m.textContent = t; m.setAttribute('data-kind', kind || ''); }
+  function paint() {
+    edit.textContent = busy ? '保存しています…' : editing ? '保存' : '編集';
+    edit.disabled = busy || !loaded;
+    cancel.classList.toggle('off', !editing);
+    cancel.disabled = busy;
+    nameIn.readOnly = !editing || busy;
+  }
+  function failText(error) {
+    if (error === 'bad') return 'まだ使えません。管理者がサーバーを更新すると使えます。';
+    if (error === 'empty') return 'お名前を入れてから「保存」を押してください。';
+    if (error === 'offline') return '電波がありません。つながる場所で、もう一度開いてください。';
+    return 'つながらないか、サーバーのエラーです。少し待ってやり直してください。';
+  }
+  function ask(data) {
+    return window.LPSAuth.send(data).then(function (r) {
+      if (r && r.error === 'auth') window.LPSAuth.relogin();
+      return r || {};
+    }, function () { return { error: navigator.onLine === false ? 'offline' : 'network' }; });
+  }
+  function show(r) {
+    saved = r.name || '';
+    nameIn.value = saved;
+    nameIn.placeholder = saved ? '' : '（まだ入っていません）';
+    $('mail').textContent = r.email || '';
+  }
+  function load() {
+    var info = window.LPSAuth.info();
+    if (info) $('mail').textContent = info.email;
+    say('読み込んでいます。', 'wait');
+    ask({ action: 'me' }).then(function (r) {
+      if (r.ok) { show(r); loaded = true; say(''); }
+      else if (r.error === 'week') window.LPSAuth.ready(load); // 番号を確認できたら読み込み直す
+      else if (r.error !== 'auth') say(failText(r.error), 'error');
+      paint();
+    });
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy || !loaded) return;
+    if (!editing) {
+      editing = true; say('お名前を直して「保存」を押してください。'); paint();
+      nameIn.focus({ preventScroll: true });
+      return;
+    }
+    var v = nameIn.value.trim();
+    if (!v) { say(failText('empty'), 'error'); nameIn.focus({ preventScroll: true }); return; }
+    busy = true; paint(); say('保存しています。', 'wait');
+    ask({ action: 'rename', name: v }).then(function (r) {
+      busy = false;
+      if (r.ok) { editing = false; show(r); nameIn.blur(); say('保存しました。', 'ok'); }
+      else if (r.error === 'week') say('');
+      else if (r.error !== 'auth') say(failText(r.error), 'error');
+      paint();
+    });
+  });
+  cancel.addEventListener('click', function () { editing = false; nameIn.value = saved; say(''); paint(); });
+
+  paint();
+  if (!window.LPSAuth || !window.LPSAuth.info) say('ログインを使っていないか、ファイルが古いままです。選ぶ画面の更新ボタンを押してください。', 'error');
+  else window.LPSAuth.ready(load);
+})();
+</script>
+</body>
+</html>

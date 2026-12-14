@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ja" data-app-name="管理者画面">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="theme-color" content="#ffffff">
+<!-- 外への通信はログインの確認と管理の操作だけに絞る -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<title>管理者画面｜リプス・ワークス</title>
+<style>
+  :root {
+    --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
+    --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; height: 100vh; height: 100svh; min-height: 420px; display: flex; flex-direction: column; }
+  .bar { flex: none; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
+  .logo { flex: none; width: 44px; height: 44px; }
+  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
+  .company { font-size: 11px; color: #444; white-space: nowrap; }
+  h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
+  .redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
+  .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
+  .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+  nav { flex: none; display: flex; height: 45px; border-bottom: 1px solid var(--rule); }
+  .back { display: flex; align-items: center; justify-content: center; width: 70px; border-right: 1px solid var(--rule); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  nav button { flex: 1; border: 0; background: #fff; color: #555; font: inherit; font-size: 15px; border-bottom: 4px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav button[aria-pressed="true"] { color: #000; font-weight: 700; border-bottom-color: var(--brand); }
+  nav #reload { flex: none; width: 70px; border-left: 1px solid var(--rule); color: var(--brand); font-weight: 700; font-size: 14px; }
+  #msg { flex: none; height: 52px; margin: 0; padding: 4px 12px; border-left: 4px solid transparent; font-size: 13px; line-height: 22px; overflow: hidden; }
+  #msg[data-kind="wait"] { border-left-color: #888; background: #F4F4F4; }
+  #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
+  #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
+  main { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 640px; margin: 0 auto; padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
+  ul { list-style: none; margin: 0; padding: 0; }
+
+  /* 利用者：1人の行は同じ高さ。ボタンの場所は4つで固定（使えないものは見えなくする） */
+  .user { height: 128px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+  .line { display: flex; align-items: center; gap: 6px; height: 24px; }
+  .uname { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { flex: none; height: 20px; padding: 0 6px; font-size: 12px; font-weight: 700; line-height: 18px; border: 1px solid #888; color: #333; white-space: nowrap; }
+  .tag.wait { border-color: var(--brand); background: var(--brand); color: #fff; }
+  .tag.stop, .tag.lock { border-color: #8A0000; background: #FDEEEE; color: #8A0000; }
+  .umail { height: 36px; margin: 0; font-size: 13px; line-height: 18px; color: #444; word-break: break-all; overflow: hidden; }
+  .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+  .acts button { height: 42px; padding: 0; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  .acts button.main { background: var(--brand); color: #fff; }
+  .acts button:disabled { border-color: #CCC; background: #EEE; color: #666; }
+  .off { visibility: hidden; }
+
+  /* ログ */
+  .log { padding: 8px 0 8px 10px; border-bottom: 1px solid var(--rule); border-left: 4px solid transparent; }
+  .log.bad { border-left-color: var(--brand); background: #FDEEEE; }
+  .when { display: flex; gap: 8px; align-items: center; font-size: 12px; color: #555; font-variant-numeric: tabular-nums; }
+  .badmark { padding: 0 6px; background: var(--brand); color: #fff; font-weight: 700; }
+  .what { margin: 2px 0 0; font-size: 14px; word-break: auto-phrase; overflow-wrap: anywhere; }
+  .who { margin: 0; font-size: 13px; color: #333; overflow-wrap: anywhere; }
+  #more { display: block; width: 100%; height: 48px; margin-top: 10px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font: inherit; font-weight: 700; }
+
+  /* 確かめる小窓：ボタンの場所は固定 */
+  .ask { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .ask[hidden] { display: none; }
+  .ask-box { width: 100%; max-width: 360px; background: #fff; border-top: 6px solid var(--brand); padding: 14px; }
+  #askText { height: 110px; margin: 0; overflow: hidden; word-break: break-all; }
+  .ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ask-btns button { height: 48px; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: inherit; font-weight: 700; }
+  .ask-btns #askOk { background: var(--brand); color: #fff; }
+  button:focus-visible, .back:focus-visible { outline: 3px solid #FFB400; outline-offset: -3px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="logo"><img id="logoImg" src="img/logo.png" alt=""></span>
+  <div class="titles"><span class="company">株式会社リプス・ワークス</span><h1>管理者画面</h1></div>
+</header>
+<div class="redband" aria-hidden="true"><span class="en">ADMIN</span><span class="ja">管理者画面</span></div>
+<nav>
+  <a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a>
+  <button type="button" id="tabUsers" aria-pressed="true">利用者</button>
+  <button type="button" id="tabLog" aria-pressed="false">ログ</button>
+  <button type="button" id="reload">更新</button>
+</nav>
+<div id="msg" role="status" aria-live="polite"></div>
+<main id="main">
+  <ul id="users"></ul>
+  <div id="logArea" hidden>
+    <ul id="logs"></ul>
+    <button type="button" id="more" hidden>もっと見る</button>
+  </div>
+</main>
+<div class="ask" id="ask" role="dialog" aria-modal="true" aria-labelledby="askText" hidden>
+  <div class="ask-box">
+    <p id="askText"></p>
+    <div class="ask-btns"><button type="button" id="askNo">やめる</button><button type="button" id="askOk">する</button></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var tab = 'users', busy = false, me = '', owner = false, users = [], logRows = 0, pending = null;
+
+  var logo = $('logoImg');
+  var hide = function () { logo.style.visibility = 'hidden'; };
+  logo.addEventListener('error', hide);
+  if (logo.complete && !logo.naturalWidth) hide();
+
+  function say(t, kind) { var m = $('msg'); m.textContent = t; m.setAttribute('data-kind', kind || ''); }
+  function node(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function failText(error) {
+    if (error === 'bad') return 'まだ使えません。サーバーを更新すると使えます。';
+    if (error === 'denied') return 'この操作はできません（管理者ではないか、持ち主だけの操作です）。';
+    if (error === 'state' || error === 'notfound') return '状態が変わっていました。「更新」を押してください。';
+    if (error === 'offline') return '電波がありません。つながる場所でやり直してください。';
+    return 'つながらないか、サーバーのエラーです。少し待ってやり直してください。';
+  }
+  // 返事がうまくいったときだけ then に渡す。権限はサーバーが毎回確かめる
+  function ask(data, then) {
+    busy = true; lockButtons(true);
+    window.LPSAuth.send(Object.assign({ action: 'admin' }, data)).then(function (r) {
+      busy = false; lockButtons(false);
+      if (r && r.ok) { then(r); return; }
+      if (r && r.error === 'auth') { window.LPSAuth.relogin(); return; }
+      if (r && r.error === 'week') { window.LPSAuth.ready(function () { show(tab); }); return; } // 番号の画面が上に出る。確認できたら読み直す
+      if (r && r.error === 'denied') { users = []; $('users').textContent = ''; $('logs').textContent = ''; $('more').hidden = true; }
+      say(failText(r && r.error), 'error');
+    }, function () {
+      busy = false; lockButtons(false);
+      say(failText(navigator.onLine === false ? 'offline' : 'network'), 'error');
+    });
+  }
+  function lockButtons(v) {
+    Array.prototype.forEach.call(document.querySelectorAll('.acts button, #reload, #tabUsers, #tabLog, #more'), function (b) { b.disabled = v; });
+  }
+
+  var ORDER = { '申請中': 0, '承認': 1, '停止': 2, '却下': 3 };
+  function actions(u) {
+    // 4つの場所：承認・停止・再開／却下／管理者／ロック解除
+    var first = null, second = null, third = null, fourth = null;
+    var mayStop = !u.owner && u.id !== me && (!u.admin || owner);
+    if (u.status === '申請中') { first = ['approve', '承認', true]; second = ['reject', '却下']; }
+    else if (u.status === '承認' && mayStop) first = ['stop', '停止'];
+    else if (u.status === '停止' && mayStop) first = ['resume', '再開'];
+    if (owner && !u.owner) {
+      if (u.admin) third = ['revoke', '管理解除'];
+      else if (u.status === '承認') third = ['grant', '管理者に'];
+    }
+    if (u.locked) fourth = ['unlock', 'ロック解除', true];
+    return [first, second, third, fourth];
+  }
+  function paintUsers() {
+    var ul = $('users');
+    ul.textContent = '';
+    users.slice().sort(function (a, b) { return (ORDER[a.status] - ORDER[b.status]) || 0; }).forEach(function (u) {
+      var li = node('li', 'user');
+      var line = node('div', 'line');
+      line.appendChild(node('span', 'uname', u.name || '（名前なし）'));
+      if (u.owner) line.appendChild(node('span', 'tag', '持ち主'));
+      else if (u.admin) line.appendChild(node('span', 'tag', '管理者'));
+      if (u.locked) line.appendChild(node('span', 'tag lock', 'ロック中'));
+      line.appendChild(node('span', 'tag' + (u.status === '申請中' ? ' wait' : u.status === '停止' ? ' stop' : ''), u.status));
+      li.appendChild(line);
+      li.appendChild(node('p', 'umail', u.email));
+      var acts = node('div', 'acts');
+      actions(u).forEach(function (a) {
+        var b = node('button', !a ? 'off' : a[2] ? 'main' : '', a ? a[1] : '');
+        b.type = 'button';
+        if (a) { b.setAttribute('data-op', a[0]); b.addEventListener('click', function () { confirmOp(a[0], u); }); }
+        else { b.tabIndex = -1; b.setAttribute('aria-hidden', 'true'); }
+        acts.appendChild(b);
+      });
+      li.appendChild(acts);
+      li.setAttribute('data-email', u.email);
+      ul.appendChild(li);
+    });
+  }
+  var ASK = {
+    approve: ['承認しますか。本人に承認のメールを送ります。', '承認しました。'],
+    reject: ['この申請を断りますか。', '申請を断りました。'],
+    stop: ['停止しますか。この人はアプリを使えなくなります。', '停止しました。'],
+    resume: ['また使えるようにしますか。', '再開しました。'],
+    grant: ['管理者にしますか。利用者の承認・停止と、ログの閲覧ができるようになります。', '管理者にしました。'],
+    revoke: ['管理者から外しますか。', '管理者から外しました。'],
+    unlock: ['週の番号のロックを解除しますか。', 'ロックを解除しました。']
+  };
+  function confirmOp(op, u) {
+    if (busy) return;
+    pending = { op: op, id: u.id };
+    $('askText').textContent = (u.name || u.email) + ' さん：' + ASK[op][0];
+    $('ask').hidden = false;
+    $('askNo').focus();
+  }
+  $('askNo').addEventListener('click', function () { $('ask').hidden = true; pending = null; });
+  $('askOk').addEventListener('click', function () {
+    var p = pending;
+    $('ask').hidden = true; pending = null;
+    if (!p) return;
+    say('送っています。', 'wait');
+    ask(p, function (r) {
+      users = r.users;
+      var top = $('main').scrollTop;
+      paintUsers();
+      $('main').scrollTop = top;
+      if (r.mailed === false) say('承認しました。ただし本人へのメールは送れませんでした。口頭で伝えてください。', 'error');
+      else say(ASK[p.op][1], 'ok');
+    });
+  });
+
+  function loadUsers() {
+    say('読み込んでいます。', 'wait');
+    ask({ op: 'list' }, function (r) {
+      users = r.users; me = r.me; owner = !!r.owner;
+      paintUsers();
+      var n = users.filter(function (u) { return u.status === '申請中'; }).length;
+      say(n ? '申請中の人が ' + n + '人います。' : '利用者 ' + users.length + '人。申請中の人はいません。');
+    });
+  }
+  function loadLog(more) {
+    if (!more) { logRows = 0; $('logs').textContent = ''; $('more').hidden = true; }
+    say('読み込んでいます。', 'wait');
+    ask({ op: 'log', offset: logRows }, function (r) {
+      r.rows.forEach(function (x) {
+        var li = node('li', 'log' + (x.bad ? ' bad' : ''));
+        var w = node('div', 'when');
+        w.appendChild(node('span', '', x.at));
+        if (x.bad) w.appendChild(node('span', 'badmark', '不審'));
+        li.appendChild(w);
+        li.appendChild(node('p', 'what', x.what));
+        li.appendChild(node('p', 'who', x.name ? x.name + '（' + x.who + '）' : x.who));
+        $('logs').appendChild(li);
+      });
+      logRows += r.rows.length;
+      $('more').hidden = !r.more;
+      say(logRows ? '新しい順です。赤い行は不審な動きです。' : 'ログはまだありません。');
+    });
+  }
+  function show(name) {
+    if (busy) return;
+    tab = name;
+    $('tabUsers').setAttribute('aria-pressed', String(name === 'users'));
+    $('tabLog').setAttribute('aria-pressed', String(name === 'log'));
+    $('users').hidden = name !== 'users';
+    $('logArea').hidden = name !== 'log';
+    $('main').scrollTop = 0;
+    if (name === 'users') loadUsers(); else loadLog(false);
+  }
+  $('tabUsers').addEventListener('click', function () { show('users'); });
+  $('tabLog').addEventListener('click', function () { show('log'); });
+  $('reload').addEventListener('click', function () { show(tab); });
+  $('more').addEventListener('click', function () { loadLog(true); });
+
+  if (!window.LPSAuth || !window.LPSAuth.info) say('ログインを使っていないか、ファイルが古いままです。選ぶ画面の更新ボタンを押してください。', 'error');
+  else window.LPSAuth.ready(function () { show('users'); });
+})();
+</script>
+</body>
+</html>
