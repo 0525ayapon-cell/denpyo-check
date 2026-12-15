@@ -228,8 +228,10 @@
     var t = document.createElement('time'); t.dateTime = n.date;
     var p = n.date.split('-'); t.textContent = p[0] + '年' + Number(p[1]) + '月' + Number(p[2]) + '日';
     d.appendChild(t);
-    if (n === news[0]) li.className = 'fresh'; // 赤い枠はいちばん新しい1件だけ
-    if (n === news[0] && fresh.indexOf(n.id) >= 0) { var m = document.createElement('span'); m.className = 'news-new'; m.textContent = 'NEW'; d.appendChild(m); }
+    if (fresh.indexOf(n.id) >= 0) { // 未読は、すべて NEW と赤い印
+      li.className = 'fresh';
+      var m = document.createElement('span'); m.className = 'news-new'; m.textContent = 'NEW'; d.appendChild(m);
+    }
     var x = document.createElement('p'); x.className = 'news-text'; x.textContent = n.text;
     li.appendChild(d); li.appendChild(x);
     return li;
