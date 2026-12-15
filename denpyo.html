@@ -296,7 +296,6 @@
   @media (max-width: 959px) and (orientation: portrait) { .camrow .viewer { max-height: 46vh; } }
 
   /* ===== リプス・ワークス風 ===== */
-  *, *::before, *::after { border-radius: 0 !important; }
   h1, h2, h3 { font-family: var(--mincho); }
   .bar { background: #fff; color: #333; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
   .bar .logo { flex: none; width: 48px; height: 44px; display: block; }
@@ -822,7 +821,115 @@
   .xpanel .xbox { width: 100%; max-width: 440px; background: #fff; border-top: 6px solid var(--brand); padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
   .xpanel h2 { margin: 0; font-size: 18px; }
   .xpanel .btn { width: 100%; min-height: 52px; font-size: 16px; }
+
+  /* ===== 12/15 デザインの刷新 ===== */
+  .sheet { border-radius: 8px; border-width: 1px; }
+  .sheet > h2 { border-left: 0; padding-left: 0; }
+  .sheet > h2::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; background: var(--brand); }
+  .btn { border-radius: 8px; }
+  .ask, .sabox, .xpanel .xbox { border-radius: 12px; }
+  .tabs .back, .tabs button { display: flex; align-items: center; justify-content: center; }
+  .tabs button { flex-direction: column; gap: 1px; line-height: 1.2; }
+  .tabs button svg { width: 18px; height: 18px; flex: none; }
+  .lstat.none b::before, .lstat.warn b::before { content: "!"; font-weight: 800; }
+  details.settings input[type=checkbox]::after { box-shadow: none; }
+  .viewer .hintline { text-shadow: none; background: rgba(0, 0, 0, .66); }
+  /* この写真でいくつも見つかったとき：番号の並びは下の行に書き、置き場所の説明は出さない */
+  .verdict.many .mark > span::after { content: none !important; }
+  .verdict.many .mark .where small { display: none; }
+  #p-bund .brow { min-height: 48px; border-bottom: 1px solid var(--rule); }
+  #p-hist td, #p-hist th { height: 48px; }
+  @media (max-width: 959px) {
+    .tabs { border-top: 1px solid var(--rule); }
+    .tabs button, .tabs .back, body.tab-scan .tabs button { border-width: 2px; border-color: var(--rule); border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--ink); }
+    .tabs button[aria-selected="true"], body.tab-scan .tabs button[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .tabs .back, body.tab-scan .tabs .back { border-color: var(--brand); color: var(--brand); font-size: 15px; }
+    body.tab-scan .cbund { border-top: 1px solid var(--rule); }
+    body.tab-scan .cbund .chead button { border-color: var(--rule); border-radius: 8px; }
+    body.tab-list > #lbar.on { border-top: 1px solid var(--rule); background: #fff; }
+    #lbar > button { border-radius: 8px !important; }
+    body > .listbar { background: #fff; }
+    body.tab-scan .vover .state { background: var(--ink); }
+
+    /* 結果の枠：札・置き場所の説明・大きな番号・説明の行を、ますに分けて置く（重ならない） */
+    body.tab-scan .verdict .mark, body.tab-scan .verdict.ok .mark, body.tab-scan .verdict.ng .mark, body.tab-scan .verdict.warn .mark { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 42px 30px; column-gap: 8px; row-gap: 2px; align-content: center; align-items: center; justify-items: start; }
+    body.tab-scan .verdict .mark strong, body.tab-scan .verdict.haspos .mark strong { grid-column: 1; grid-row: 1; }
+    body.tab-scan .verdict .mark > span, body.tab-scan .verdict:not(.haspos) .mark > span { grid-column: 1 / 3; grid-row: 2; max-width: 100%; min-width: 0; max-height: 28px; margin: 0; font-size: 11px; line-height: 14px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    body.tab-scan .verdict:not(.haspos) .mark > span { grid-column: 1 / -1; }
+    body.tab-scan .verdict .mark .where { display: contents; }
+    body.tab-scan .verdict .mark .where b { grid-column: 3; grid-row: 1 / span 2; justify-self: end; }
+    body.tab-scan .verdict .mark .where small { position: static; grid-column: 2; grid-row: 1; justify-self: end; max-width: 100%; min-width: 0; max-height: 36px; margin: 0; overflow: hidden; white-space: normal; text-align: right; font-size: 12px; line-height: 16px; }
+    body.tab-scan .verdict.many .mark .where small { display: none; }
+
+    /* 写真・手入力・設定：赤いヘッダー、行は区切り線、保存は下の端 */
+    body.tab-scan .more.open { padding: 0 16px; }
+    body.tab-scan .more .morehead { position: sticky; top: 0; z-index: 2; margin: 0 -16px; }
+    body.tab-scan .more .morehead h2 { font-size: 19px; }
+    body.tab-scan .more .moremsg:not([hidden]) { margin-top: 12px; }
+    body.tab-scan .more .note { margin: 24px 0 calc(24px + env(safe-area-inset-bottom)); padding: 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--soft); color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
+    body.tab-scan .more .backup { margin-top: 16px; padding: 0; border: 0; }
+    body.tab-scan .more .backup > p, body.tab-scan .more .manlabel { margin: 0 0 10px; font-family: var(--mincho); font-size: 16px; font-weight: 700; color: var(--ink); }
+    body.tab-scan .more .manlabel { margin-top: 28px; }
+    body.tab-scan .more .backup .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+    body.tab-scan .more .backup .actions .btn { min-height: 56px; border-width: 2px; padding: 4px; white-space: nowrap; }
+    body.tab-scan .more .backup .actions .wide { grid-column: 1 / -1; }
+    body.tab-scan .more .backup .actions svg { width: 22px; height: 22px; flex: none; }
+    body.tab-scan .more .manual { margin-top: 0; }
+    body.tab-scan .more .manual input, body.tab-scan .more .manual .btn { min-height: 56px; border-radius: 8px; }
+    body.tab-scan .more .manual .btn { min-width: 88px; background: var(--brand); color: #fff; }
+    body.tab-scan .more details.settings { margin-top: 28px; }
+    body.tab-scan .more details.settings summary { min-height: 48px; line-height: 48px; font-family: var(--mincho); font-size: 16px; font-weight: 700; }
+    body.tab-scan .more details.settings label.swrow, body.tab-scan .more details.settings > p, body.tab-scan .more details.settings label.holdset { display: flex; align-items: center; min-height: 56px; margin: 0; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+    body.tab-scan .more details.settings label.swrow { justify-content: space-between; border-top: 0; }
+    body.tab-scan .more details.settings label.holdset { justify-content: flex-start; gap: 8px; }
+    body.tab-scan .more details.settings label.holdset input { width: 5em; min-height: 40px; border: 1px solid var(--rule); border-radius: 6px; }
+    body.tab-scan .more details.settings summary + label { border-top: 1px solid var(--rule); }
+    body.tab-scan .more .savebar { flex-direction: column; align-items: stretch; gap: 4px; border: 0; }
+    body.tab-scan .more .savebar .savenote { text-align: center; font-size: 12px; }
+    body.tab-scan .more .savebar .btn { width: 100%; min-height: 56px; font-size: 17px; }
+    body.tab-scan .toast { top: calc(72px + env(safe-area-inset-top)); }
+
+    /* 表示時間・ファイルで出力も同じ赤いヘッダー */
+    .holdpanel .hpbox { max-width: none; min-height: 100%; margin: 0; padding: 0 16px; border: 0; }
+    .holdpanel .hphead { position: sticky; top: 0; z-index: 2; margin: 0 -16px; }
+    .holdpanel .secs button { border-radius: 8px; }
+  }
+  @media (max-width: 959px) and (max-height: 779px) {
+    .tabs button { gap: 0; }
+    .tabs button svg { width: 16px; height: 16px; }
+    .tabs button, body.tab-scan .tabs button { font-size: 11.5px; }
+  }
+  /* 幅の狭いスマホ：「何束目の何枚目」は大きな番号で分かるので省く（詰めると文字が切れる） */
+  @media (max-width: 374px) {
+    body.tab-scan .verdict .mark .where small { display: none; }
+    body.tab-scan .verdict .mark .where b { font-size: 46px; }
+    body.tab-scan .cbund .chead button { min-width: 64px; }
+  }
+  @media (min-width: 960px) {
+    .holdpanel .hphead { margin: -10px -14px 0; }
+    .hpbox { border-top: 0; }
+  }
+  /* ===== 試験モード ===== */
+  .markbtn { flex: none; min-height: 40px; margin-left: auto; padding: 0 8px; border: 2px solid var(--brand); border-radius: 8px; background: #fff; color: var(--brand); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+  body > .listbar > .markbtn:not([hidden]), body.tab-scan > .listbar > .markbtn:not([hidden]) { display: inline-flex !important; align-items: center; }
+  body > .listbar > .markbtn:not([hidden]) + #moreBtn.gear, body.tab-scan > .listbar > .markbtn:not([hidden]) + #moreBtn.gear { margin-left: 0; }
+  .markask { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-start; justify-content: center; padding: calc(16px + env(safe-area-inset-top)) 16px 16px; overflow-y: auto; }
+  .markask .mbox { width: 100%; max-width: 380px; padding: 16px; background: #fff; border-radius: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .markask p, .markask input, .markask .wide { grid-column: 1 / -1; margin: 0; }
+  .markask p { font-weight: 700; }
+  .markask input { min-height: 48px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; font-size: 16px; }
+  .markask .btn { min-height: 52px; }
+  .testbox { margin-top: 28px; }
+  .testbox h3 { margin: 0 0 8px; font-size: 16px; }
+  .testbox p { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); }
+  .testbox .trow { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--rule); font-weight: 700; }
+  .testbox .switch { position: relative; flex: none; width: 56px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: #BBB; cursor: pointer; }
+  .testbox .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #fff; }
+  .testbox .switch[aria-checked="true"] { background: var(--brand); }
+  .testbox .switch[aria-checked="true"]::after { left: 27px; }
+  .testbox textarea { width: 100%; height: 8em; font-size: 12px; }
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body class="tab-scan">
 <header class="bar">
@@ -835,14 +942,15 @@
 <div class="listbar" id="listbar">
   <label>一覧 <select id="lsSel" aria-label="使う一覧を選ぶ"></select></label>
   <span class="capcount" id="capCount" title="この一覧に入っている伝票の数（1つの一覧は200件まで）">0/200件</span>
+  <button class="markbtn" id="markBtn" type="button" hidden>気になった</button>
   <button class="gear" id="moreBtn" type="button" aria-controls="more" aria-expanded="false" aria-label="写真・手入力・設定" title="写真・手入力・設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7 7 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></button>
 </div>
 <nav class="tabs" role="tablist">
   <a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a>
-  <button role="tab" aria-selected="true" data-tab="p-scan">読む</button>
-  <button role="tab" aria-selected="false" data-tab="p-list">一覧</button>
-  <button role="tab" aria-selected="false" data-tab="p-bund">束</button>
-  <button role="tab" aria-selected="false" data-tab="p-hist">履歴</button>
+  <button role="tab" aria-selected="true" data-tab="p-scan"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 9v6M10.5 9v6M14 9v6M17 9v6"/></svg>読む</button>
+  <button role="tab" aria-selected="false" data-tab="p-list"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>一覧</button>
+  <button role="tab" aria-selected="false" data-tab="p-bund"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg>束</button>
+  <button role="tab" aria-selected="false" data-tab="p-hist"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M3.5 9a9 9 0 1 1-.5 3M3 4v5h5"/></svg>履歴</button>
 </nav>
 
 <main>
@@ -899,16 +1007,16 @@
       </div>
 
       <div class="more" id="more">
-      <div class="morehead"><h2>写真・手入力・設定</h2><button class="btn small" id="moreClose" type="button">閉じる</button></div>
+      <div class="morehead xhead"><div class="xtitle"><span class="en">INPUT &amp; SETTINGS</span><h2>写真・手入力・設定</h2></div><button class="xclose" id="moreClose" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button></div>
       <p class="moremsg" id="moreMsg" role="status" hidden></p>
       <div class="backup">
-        <p>カメラでうまく読めないとき</p>
+        <p class="sq">カメラでうまく読めないとき</p>
         <div class="actions">
-          <label class="btn">撮影して読む<input type="file" id="shootFile" accept="image/*" capture="environment"></label>
-          <label class="btn">写真・PDF を選ぶ（何枚でも）<input type="file" id="imageFile" accept="image/*,application/pdf,.pdf" multiple></label>
-          <label class="btn">動画で読む<input type="file" id="videoFile" accept="video/*"></label>
+          <label class="btn wide"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5M15 9h.01"/></svg>写真・PDF を選ぶ（何枚でも）<input type="file" id="imageFile" accept="image/*,application/pdf,.pdf" multiple></label>
+          <label class="btn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>撮影して読む<input type="file" id="shootFile" accept="image/*" capture="environment"></label>
+          <label class="btn"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></svg>動画で読む<input type="file" id="videoFile" accept="video/*"></label>
         </div>
-        <label class="manlabel" for="manualIn">番号を手で入れる（12桁）</label>
+        <label class="manlabel sq" for="manualIn">番号を手で入れる（12桁）</label>
         <form class="manual" id="manualForm">
           <input id="manualIn" inputmode="numeric" autocomplete="off" placeholder="0000-0000-0000">
           <button class="btn" type="submit">照合</button>
@@ -927,6 +1035,14 @@
         <label class="holdset">「読めなかった」の記録を残す数 <input type="number" id="optMaxUnread" min="0" max="200" step="1" value="30" inputmode="numeric"> 件</label>
         <div class="savebar"><span class="savenote" id="setNote" role="status">まだ保存していません</span><button class="btn primary" id="setSave" type="button" disabled>保存</button></div>
       </details>
+      <div class="testbox" id="testBox" hidden>
+        <h3 class="sq">試験モード（この端末だけ）</h3>
+        <p>読み取りの結果と操作をこの端末に残します。伝票番号と画像は残さず、どこにも送りません。終わったら「記録をコピー」して送ってください。</p>
+        <div class="trow"><span id="tLabel">試験モード</span><button type="button" class="switch" id="tSwitch" role="switch" aria-checked="false" aria-labelledby="tLabel"></button></div>
+        <p id="tCount"></p>
+        <div class="actions"><button class="btn" id="tCopy" type="button">記録をコピー</button><button class="btn" id="tClear" type="button">記録を消す</button></div>
+        <textarea id="tText" readonly hidden></textarea>
+      </div>
       <p class="note">読み取った番号はこの端末の中だけで扱い、外へは送りません。読み取り用の部品もこのページと同じ場所に置いてあり、インターネットのほかの場所にはつなぎません。</p>
       </div>
     </div>
@@ -1050,6 +1166,7 @@
 <div class="xpanel" id="xpanel" role="dialog" aria-modal="true" aria-labelledby="xTitle" hidden>
   <div class="xbox" id="listActions">
     <h2 id="xTitle">ファイルで出力</h2>
+    <button class="btn primary" id="listPdf" type="button">元の明細PDFにチェックを付ける</button>
     <button class="btn" id="listSave" type="button">一覧を Excel で保存</button>
     <button class="btn" id="listCsv" type="button">CSV で保存</button>
     <button class="btn" id="listCopy" type="button">表をコピー</button>
@@ -1060,7 +1177,7 @@
 <!-- あり・なしを表示する時間：読む画面の「表示時間」から開く -->
 <div class="holdpanel" id="holdPanel" role="dialog" aria-modal="true" aria-labelledby="hpTitle" hidden>
   <div class="hpbox">
-    <div class="hphead"><h2 id="hpTitle">結果を表示する時間</h2><button class="btn" id="holdClose" type="button">閉じる</button></div>
+    <div class="hphead xhead"><div class="xtitle"><span class="en">HOLD TIME</span><h2 id="hpTitle">結果を表示する時間</h2></div><button class="xclose" id="holdClose" type="button" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <fieldset>
       <legend>「あり」</legend>
       <div class="secs" data-for="optHoldOk"><button type="button" data-sec="0.5">0.5秒</button><button type="button" data-sec="1">1秒</button><button type="button" data-sec="2">2秒</button><button type="button" data-sec="3">3秒</button><button type="button" data-sec="5">5秒</button><button type="button" data-sec="10">10秒</button></div>
@@ -1087,6 +1204,18 @@
   </div>
 </div>
 
+<div class="markask" id="markAsk" role="dialog" aria-modal="true" aria-labelledby="markTitle" hidden>
+  <div class="mbox">
+    <p id="markTitle">何が気になりましたか<br><small>番号や名前は書かないでください</small></p>
+    <input type="text" id="markMemo" maxlength="80" autocomplete="off" placeholder="ひとこと（任意）" aria-label="ひとこと（任意）">
+    <button class="btn" type="button" data-why="読めない">読めない</button>
+    <button class="btn" type="button" data-why="読み違い">読み違い</button>
+    <button class="btn" type="button" data-why="遅い">遅い</button>
+    <button class="btn" type="button" data-why="使いにくい">使いにくい</button>
+    <button class="btn" type="button" data-why="その他">その他</button>
+    <button class="btn" type="button" id="markNo">やめる</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="ask" id="ask" role="alertdialog" aria-labelledby="askMsg" hidden>
   <p id="askMsg"></p>
@@ -1097,6 +1226,7 @@
 </div>
 
 <canvas id="work" hidden></canvas>
+<input type="file" id="pdfCheckIn" accept="application/pdf,.pdf" hidden>
 
 <script src="denpyo-core.js"></script>
 <script>
@@ -1291,6 +1421,7 @@
     b.addEventListener('click', function () {
       var leavingList = b.dataset.tab !== 'p-list';
       leaveGuard(leavingList, function () {
+        tlog('tab', { name: b.dataset.tab });
         tabs.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); $(x.dataset.tab).hidden = x !== b; });
         document.body.classList.toggle('tab-scan', b.dataset.tab === 'p-scan');
         document.body.classList.toggle('tab-list', b.dataset.tab === 'p-list');
@@ -1445,16 +1576,27 @@
   // 1枚の写真に番号がいくつもある（計算書など）ときは、置き場所をまとめて出して続けて読む
   var multi = null;
   function sayPos(text, label) { if (multi) { multi.say.push(text); multi.labels.push(label); } else speak(text); }
+  // 複数の番号を出している間は、そのときの映像を止めて見せる（結果の表示が終わると動き出す）
+  function freezeFrame() {
+    if (running !== 'camera' || !video.videoWidth) return;
+    var cv = $('stillCv');
+    cv.width = video.videoWidth; cv.height = video.videoHeight;
+    cv.getContext('2d').drawImage(video, 0, 0);
+    cv.hidden = false;
+  }
   function judgeMany(ns, via) {
     if (ns.length < 2) { ns.forEach(function (n) { judge(n, via, true); }); return; }
+    tlog('multi', { n: ns.length, via: via });
+    freezeFrame();
     multi = { say: [], labels: [] };
     try { ns.forEach(function (n) { judge(n, via, true); }); } finally {
       var m = multi; multi = null;
       var lastOk = !!listIndex[ns[ns.length - 1]];
       if (!lastOk && m.labels.length) $('vMeta').textContent += '　この写真の「あり」：' + m.labels.join('・');
       else if (m.labels.length > 1) {
-        $('vPosSub').textContent = 'この写真の「あり」' + m.labels.length + '件：' + m.labels.join('・');
-        $('vWhere').hidden = false; $('verdict').classList.add('haspos');
+        $('vSub').textContent = ($('verdict').classList.contains('warn') ? '要確認：' : '') + 'この写真の「あり」' + m.labels.length + '件：' + m.labels.join('・');
+        $('vPosSub').textContent = '';
+        $('vWhere').hidden = false; $('verdict').classList.add('haspos', 'many');
         $('vPos').textContent = m.labels[m.labels.length - 1];
       }
       if (m.say.length) speak(m.say.join('、'));
@@ -1471,7 +1613,7 @@
     var ok = !!listIndex[n];
     var v = $('verdict');
     var warn = !!note || !C.checkDigitOk(n);
-    v.classList.remove('ok', 'ng', 'warn', 'flash'); void v.offsetWidth;
+    v.classList.remove('ok', 'ng', 'warn', 'flash', 'many'); void v.offsetWidth;
     v.classList.add(ok ? 'ok' : 'ng', 'flash');
     if (warn) v.classList.add('warn');
     $('vMark').textContent = ok ? 'あり' : 'なし';
@@ -1494,6 +1636,7 @@
   }
   // force：手入力・写真のときは、続けて同じ番号でも出し直す
   // extra：判定の下に添える一言（確定までの秒数など）
+  var lastReadAt = 0; // 試験の記録：前の読み取りからの秒
   function judge(n, via, force, extra, note) {
     if (!force && isHeld()) return; // 結果を止めて見せている間は次を読まない
     if (typeof live !== 'undefined') { live.unread = null; live.sightAt = null; } // 読めた：それまでの「読めなかったかもしれない」候補は捨てる
@@ -1504,7 +1647,8 @@
     var before = seen[n];
     if (window.LPSTest) { // 試験の記録：番号は入れない
       var took = /約 ([\d.]+) 秒/.exec(extra || '');
-      window.LPSTest.add('read', { via: via, hit: ok, again: !!before, sec: took ? Number(took[1]) : null, check: !!note });
+      window.LPSTest.add('read', { via: via, src: running || 'still', hit: ok, again: !!before, sec: took ? Number(took[1]) : null, check: !!note, gap: lastReadAt ? Math.round((now - lastReadAt) / 100) / 10 : null });
+      lastReadAt = now;
     }
     if (before) {
       var at0 = paintVerdict(n, 'again', timeStr(before.t) + ' に読んだ番号です（履歴には足しません）', before.note);
@@ -1585,10 +1729,15 @@
     var was = !!hold;
     hold = null;
     $('hold').hidden = true; $('nextBtn').hidden = true;
+    if (!live.stilling) $('stillCv').hidden = true;
     if (was && !keepBadge) { countSeq++; clearTimeout(badgeTimer); $('vBadge').hidden = true; } // 「次へ」で札も消す
     if (was && running === 'camera') { barVoter.reset(); ocrVoter.reset(); setState('次の伝票を映してください'); }
   }
-  function skipHold() { if (hold && !hold.editing) endHold(); }
+  function skipHold() {
+    if (!hold || hold.editing) return;
+    tlog('skip', { kind: hold.kind, waiting: hold.waiting, left: hold.waiting ? null : Math.ceil((hold.until - Date.now()) / 100) / 10 });
+    endHold();
+  }
   $('nextBtn').addEventListener('click', function (e) { e.stopPropagation(); skipHold(); });
   // 判定・映像のどこを押しても次へ（ボタン・直す欄は除く）
   ['verdict', 'viewer'].forEach(function (id) {
@@ -1650,6 +1799,7 @@
   }
   function undo() {
     closeEditor(false);
+    tlog('undo', {});
     while (undoStack.length) {
       var u = undoStack.pop();
       if (u.type === 'list') {
@@ -1687,6 +1837,7 @@
   }
   // fixes：nums と同じ並びの「手で直した・未確定」の印（なければ全部なし）。空の番号（未確定の行）は重ねても1件にしない
   function setList(nums, how, fixes, src) {
+    tlog('list', { rows: nums.length, from: fixes ? 'photo' : /読み込みました/.test(how || '') ? 'file' : 'other' });
     var uniq = [], uf = [], s = {};
     nums.forEach(function (n, i) { if (n) { if (s[n]) return; s[n] = 1; } uniq.push(n); uf.push(fixes && fixes[i] ? fixes[i] : null); });
     var rest = Math.max(0, uniq.length - MAX_ITEMS);
@@ -2039,6 +2190,7 @@
       return true;
     }
     pushUndo({ type: 'hist', h: h, before: { n: '', unread: true, fixed: undefined, from: undefined, img: h.img, hint: h.hint, count: h.count }, label: '読めなかった伝票の入力' });
+    tlog('unreadFixed', { via: h.via, near: h.hint ? C.digitDistance(h.hint, d) : null });
     h.n = d; h.unread = false; h.fixed = true; h.from = ''; delete h.img; delete h.hint; delete h.count;
     h.ok = !!listIndex[d];
     shownAt[d] = Date.now();
@@ -2055,6 +2207,7 @@
     if (!h || h.n === d) return false;
     pushUndo({ type: 'hist', h: h, before: { n: h.n, fixed: h.fixed, from: h.from }, label: C.formatNumber(h.n) + ' の修正' });
     var from = h.from || h.n;
+    tlog('fix', { via: h.via, digits: C.digitDistance(h.n, d), check: C.checkDigitOk(d) });
     h.n = d;
     if (from === d) { delete h.fixed; delete h.from; } else { h.fixed = true; h.from = from; }
     h.ok = !!listIndex[d];
@@ -2269,6 +2422,89 @@
   $('listSave').addEventListener('click', function () {
     var x = extraAoa();
     saveXlsx('一覧チェック_' + stamp() + '.xlsx', listAoa(list, listFix, listSrc), '一覧', x.length > 1 ? [{ name: '一覧にない伝票', aoa: x }] : []);
+  });
+  // ---------- 元の明細PDFにチェックを付けて保存 ----------
+  // 選んだPDFを端末の中で開き、読み取り済みの伝票番号の行に ✓ を書き足した PDF を作る（元のファイルは変えない。どこにも送らない）
+  function makeImagePdf(pages) { // pages: [{ jpg: Uint8Array, w, h（用紙の大きさ pt）, px, py（画像の画素）}]
+    var enc = new TextEncoder(), parts = [], at = 0, offs = [];
+    var put = function (x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); at += b.length; };
+    var obj = function (n, body) { offs[n] = at; put(n + ' 0 obj\n'); body(); put('\nendobj\n'); };
+    put('%PDF-1.4\n');
+    obj(1, function () { put('<< /Type /Catalog /Pages 2 0 R >>'); });
+    obj(2, function () { put('<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map(function (p, i) { return (3 + i * 3) + ' 0 R'; }).join(' ') + '] >>'); });
+    pages.forEach(function (p, i) {
+      var n = 3 + i * 3, c = 'q ' + p.w + ' 0 0 ' + p.h + ' 0 0 cm /Im0 Do Q';
+      obj(n, function () { put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + p.w + ' ' + p.h + '] /Contents ' + (n + 1) + ' 0 R /Resources << /XObject << /Im0 ' + (n + 2) + ' 0 R >> >> >>'); });
+      obj(n + 1, function () { put('<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream'); });
+      obj(n + 2, function () { put('<< /Type /XObject /Subtype /Image /Width ' + p.px + ' /Height ' + p.py + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpg.length + ' >>\nstream\n'); put(p.jpg); put('\nendstream'); });
+    });
+    var x = at, count = offs.length;
+    put('xref\n0 ' + count + '\n0000000000 65535 f \n');
+    for (var k = 1; k < count; k++) put(('000000000' + offs[k]).slice(-10) + ' 00000 n \n');
+    put('trailer\n<< /Size ' + count + ' /Root 1 0 R >>\nstartxref\n' + x + '\n%%EOF\n');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  function checkedPdf(file) {
+    var pages = [], total = 0, done = 0, counted = {};
+    toast('チェックを付けた PDF を作っています…');
+    return openPdf(file).then(function (doc) {
+      var p = Promise.resolve();
+      for (var i = 1; i <= doc.numPages; i++) (function (i) {
+        p = p.then(function () { return doc.getPage(i); }).then(function (pg) {
+          var base = pg.getViewport({ scale: 1 });
+          var scale = Math.min(200 / 72, 2400 / Math.max(base.width, base.height));
+          var vp = pg.getViewport({ scale: scale });
+          var cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+          var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+          return pg.render({ canvasContext: g, viewport: vp }).promise.then(function () { return pg.getTextContent(); }).then(function (tc) {
+            var items = tc.items.filter(function (t) { return t.str && t.str.trim(); });
+            C.pdfLines([{ items: tc.items, height: base.height }]).forEach(function (line) {
+              C.extractNumbers(line.text, { requireCheck: false }).forEach(function (c) {
+                if (counted[c.number] || !(C.checkDigitOk(c.number) || listIndex[c.number])) return;
+                counted[c.number] = 1; total++;
+                if (!seen[c.number]) return;
+                done++;
+                // その行の文字のかけらのうち、番号が入っているもの（分かれていれば行の左端）の左に ✓
+                var y = (1 - line.y) * base.height;
+                var row = items.filter(function (t) { return Math.abs(t.transform[5] - y) <= 3; }).sort(function (a, b) { return a.transform[4] - b.transform[4]; });
+                if (!row.length) return;
+                var own = row.filter(function (t) { return t.str.replace(/\D/g, '').indexOf(c.number) >= 0; })[0] || row[0];
+                var size = Math.max(7, Math.min(10.5, Math.abs(own.transform[3]) * 1.3 || 10));
+                var right = row.reduce(function (m, t) { return Math.max(m, t.transform[4] + (t.width || 0)); }, 0) + 3; // 行の右端のすぐ外
+                var x = Math.min(right, base.width - size - 2);
+                var pt = vp.convertToViewportPoint(x, own.transform[5]), s = size * scale;
+                g.strokeStyle = '#D90000'; g.lineWidth = s * 0.16; g.lineCap = 'round'; g.lineJoin = 'round';
+                g.beginPath(); g.moveTo(pt[0] + s * 0.08, pt[1] - s * 0.32); g.lineTo(pt[0] + s * 0.36, pt[1] - s * 0.02); g.lineTo(pt[0] + s * 0.95, pt[1] - s * 0.8); g.stroke();
+              });
+            });
+            pages.push({ canvas: cv, w: Math.round(base.width * 100) / 100, h: Math.round(base.height * 100) / 100, scale: scale });
+          });
+        });
+      })(i);
+      return p;
+    }).then(function () {
+      if (!total) { toast('この PDF には伝票番号の文字がありません（スキャンした PDF は使えません）'); return; }
+      var g = pages[0].canvas.getContext('2d'), s = pages[0].scale;
+      g.fillStyle = '#D90000'; g.font = 'bold ' + Math.round(8 * s) + 'px sans-serif'; g.textBaseline = 'top';
+      g.fillText('確認済 ' + done + ' / ' + total + ' 件（' + stamp().slice(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') + '）', 20 * s, 4 * s);
+      var out = pages.map(function (p) {
+        var bin = atob(p.canvas.toDataURL('image/jpeg', 0.9).split(',')[1]), jpg = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) jpg[i] = bin.charCodeAt(i);
+        return { jpg: jpg, w: p.w, h: p.h, px: p.canvas.width, py: p.canvas.height };
+      });
+      var name = 'チェック済_' + file.name.replace(/\.pdf$/i, '') + '.pdf', blob = makeImagePdf(out);
+      download(name, blob);
+      var shareFile = new File([blob], name, { type: 'application/pdf' });
+      // 共有できる端末では、メール・LINE・Drive などの共有先を自分で選んで送れる（選ぶまで何も送らない）
+      if (navigator.canShare && navigator.canShare({ files: [shareFile] })) {
+        ask('保存しました（確認済 ' + done + ' / ' + total + ' 件）。ほかのアプリへ共有しますか', '共有する', function () { navigator.share({ files: [shareFile], title: name }).catch(function () {}); });
+      } else toast('保存しました：確認済 ' + done + ' / ' + total + ' 件');
+    }).catch(function (err) { toast('PDF を作れませんでした（' + (err && err.message || err) + '）'); });
+  }
+  $('listPdf').addEventListener('click', function () { $('pdfCheckIn').click(); });
+  $('pdfCheckIn').addEventListener('change', function (e) {
+    var f = e.target.files[0]; e.target.value = '';
+    if (f) checkedPdf(f);
   });
   $('listCsv').addEventListener('click', function () {
     download('一覧チェック_' + stamp() + '.csv', new Blob(['\uFEFF' + C.toCSV(listTextAoa())], { type: 'text/csv' }));
@@ -2944,7 +3180,7 @@
   var running = null; // 'camera' | 'file' | null
   var runId = 0;      // 止めたら増やす（止める前に始まった読み取りの結果を捨てるため）
   var stream = null;
-  var barVoter = new C.Voter({ windowMs: 2500, need: 2 });
+  var barVoter = new C.FrameVoter({ windowMs: 2500, need: 2 }); // 1コマに複数のバーコードがあっても、番号ごとに数える
   var ocrVoter = new C.FrameVoter({ windowMs: 6000, need: 2 });
   var barTimer = null, ocrTimer = null, bdBusy = false;
 
@@ -3012,14 +3248,18 @@
       var gray = C.rgbaToGray(bctx.getImageData(0, 0, g.w, g.h).data, g.w, g.h);
       var nums = findBarcodes(bwork, gray, g.w, g.h, barNo % 5 === 0);
       var now = Date.now();
-      nums.forEach(function (n) { var ok = barVoter.add(n, now); if (ok) judge(ok, 'bar'); });
+      var okNow = barVoter.add(nums, now);
+      if (okNow.length) judgeMany(okNow, 'bar');
       if (bd && !bdBusy) {
         bdBusy = true;
         bd.detect(bwork).then(function (rs) {
+          var found = [];
           rs.forEach(function (r) {
             var n = C.numberFromBarcode(r.rawValue);
-            if (n) { var ok = barVoter.add(n, Date.now()); if (ok) judge(ok, 'bar'); }
+            if (n) found.push(n);
           });
+          var okBd = barVoter.add(found, Date.now());
+          if (okBd.length) judgeMany(okBd, 'bar');
         }).catch(function () {}).then(function () { bdBusy = false; });
       }
     }
@@ -3186,8 +3426,9 @@
       conf.forEach(function (n) {
         var sec = live.sightAt ? ((tnow - live.sightAt) / 1000).toFixed(1) : '0';
         live.confirms.push({ n: n, t: tnow, rot: rot, sec: +sec, still: true });
-        judge(n, 'ocr', false, '（止めて読みました・映してから約 ' + sec + ' 秒）');
+        if (conf.length === 1) judge(n, 'ocr', false, '（止めて読みました・映してから約 ' + sec + ' 秒）');
       });
+      if (conf.length > 1) judgeMany(conf, 'ocr');
       if (!conf.length) setState('念入りに読みましたが決められませんでした。もう一度映してください');
     }).catch(function () {}).then(function () { cv.hidden = true; live.stilling = false; live.ring = []; });
   }
@@ -3203,7 +3444,7 @@
     if (!g) { ocrTimer = setTimeout(ocrLoop, 150); return; }
     var imgData = wctx.getImageData(0, 0, g.w, g.h);
     // 映像がまったく変わらず、向きも読み方も一通り試して何も出なかったなら、同じコマをまた読まない（変わったらすぐ再開）
-    if (settings.still && running === 'camera') ringPush(imgData);
+    if (running === 'camera') ringPush(imgData); // 止めて読む用の直近のコマ（複数の番号が見えたときにも使う）
     var sig = frameSig(imgData);
     var same = live.sig && live.sig.length === sig.length && sigDiff(live.sig, sig) < 2;
     live.sig = sig;
@@ -3248,10 +3489,11 @@
       if (found.length && !live.sightAt) live.sightAt = now;
       if (!found.length && !live.stilling) live.sightAt = live.unread ? live.sightAt : null;
       // 止めて読む：番号らしい数字が見えて、まだ確定していないとき（直近に止めて読んだ直後は避ける）
-      if (settings.still && running === 'camera' && !live.stilling && found.length && !conf.length && now - (live.lastStillAt || 0) > 2500 && live.ring && live.ring.length >= 2) {
-        after = stillRead(rot, found);
-      }
-      if (conf.length) {
+      // 1コマに番号が2つ以上見えたら、設定に関係なく映像を止めて、全部を読む
+      var many = found.length >= 2 && running === 'camera';
+      var stillGo = running === 'camera' && !live.stilling && found.length && (many || !conf.length) && (settings.still || many) && now - (live.lastStillAt || 0) > 2500 && live.ring && live.ring.length >= 2;
+      if (stillGo) { tlog('multi', { seen: found.length, still: true }); after = stillRead(rot, found); }
+      if (conf.length && !stillGo) {
         // 一覧にある番号はそのまま確定。一覧にない番号は「なし」と出す前に、同じコマを逆さまにして読み直す
         // （逆さまの数字が、検算まで合う別の番号に化けることがあるため。実物の控えで起きた）
         var pg = lastPgm;
@@ -3269,6 +3511,7 @@
             return;
           }
           var tnow = Date.now();
+          var picks = [];
           conf.forEach(function (n) {
             var sec = ((tnow - live.first[n]) / 1000).toFixed(1);
             // 一覧にない番号で、逆さまに読んでも別の（一覧にない）番号が出るときは、どちらの向きか決めきれない
@@ -3281,8 +3524,11 @@
               note = '向き要確認';
             }
             live.confirms.push({ n: use, t: tnow, rot: use === n ? rot : oppRot, sec: +sec, note: note || undefined, alt: rival || undefined });
-            judge(use, 'ocr', false, '（映してから約 ' + sec + ' 秒）' + (note ? '　逆さまに読むと ' + C.formatNumber(use === n ? rival : n) + ' にも読めます。番号を見比べてください' : ''), note);
+            picks.push({ use: use, extra: '（映してから約 ' + sec + ' 秒）' + (note ? '　逆さまに読むと ' + C.formatNumber(use === n ? rival : n) + ' にも読めます。番号を見比べてください' : ''), note: note });
           });
+          // 同時に確定した番号は、2つ目以降が捨てられないようにまとめて出す
+          if (picks.length > 1) judgeMany(picks.map(function (x) { return x.use; }), 'ocr');
+          else picks.forEach(function (x) { judge(x.use, 'ocr', false, x.extra, x.note); });
         });
       }
       live.times.push(ms); if (live.times.length > 30) live.times.shift();
@@ -3312,8 +3558,14 @@
     if (settings.ocr) getReader().then(function () { ocrLoop(); }, function (err) { setState(err.message); });
   }
 
+  var camRun = null; // 試験の記録：いま動いているカメラの始まり
   function stopAll() {
     flushUnread(Date.now(), true);
+    if (camRun && running === 'camera') {
+      var fr = live.log.filter(function (x) { return x.t >= camRun.at; });
+      tlog('camstop', { sec: Math.round((Date.now() - camRun.at) / 1000), frames: fr.length, avgMs: fr.length ? Math.round(fr.reduce(function (a, x) { return a + x.ms; }, 0) / fr.length) : null, reads: live.confirms.filter(function (x) { return x.t >= camRun.at; }).length, skipped: (live.skipped || 0) - camRun.skipped });
+    }
+    camRun = null;
     endHold();
     running = null; runId++;
     wakeOff();
@@ -3401,7 +3653,8 @@
       camInfo.mirrored = camInfo.facing === 'user';
       cam = { facing: camInfo.facing, id: pref.id || null }; saveCam();
       running = 'camera';
-      if (window.LPSTest) window.LPSTest.add('camera', { ms: Date.now() - askedAt, history: history.length, rows: list.length, lists: lsMeta.items.length });
+      if (window.LPSTest) window.LPSTest.add('camera', { ms: Date.now() - askedAt, history: history.length, rows: list.length, lists: lsMeta.items.length, size: video.videoWidth + 'x' + video.videoHeight, facing: camInfo.facing, engine: useAi() ? 'ai' : 'tesseract', ocr: settings.ocr, still: !!settings.still, checkDigit: settings.check, holdOk: settings.holdOk, holdNg: settings.holdNg, speak: !!settings.speak });
+      camRun = { at: Date.now(), skipped: live.skipped || 0 };
       $('empty').hidden = true; $('guide').hidden = false; $('shapeBtn').hidden = false; setShape(shape); $('viewer').classList.add('running');
       $('viewer').classList.toggle('mirror', camInfo.mirrored); // 表示だけ反転。grabTo は video の元の画素を写すので読み取りは反転しない
       $('camBtn').textContent = 'カメラを止める'; $('camBtn').classList.remove('primary');
@@ -3468,7 +3721,9 @@
     video.muted = true;
     $('empty').hidden = true;
     setState('動画を読んでいます…');
-    video.onended = function () { stopAll(); setState('動画の最後まで読みました'); };
+    var videoAt = Date.now(), had = history.length;
+    tlog('video', { mb: Math.round(f.size / 1e5) / 10 });
+    video.onended = function () { tlog('videoEnd', { sec: Math.round((Date.now() - videoAt) / 1000), added: history.length - had }); stopAll(); setState('動画の最後まで読みました'); };
     video.play().then(function () {
       running = 'file'; $('viewer').classList.add('running');
       startLoops();
@@ -3519,12 +3774,18 @@
       var r2 = Promise.resolve(), n = jobs.length;
       jobs.forEach(function (j, k) {
         var head = n > 1 ? (k + 1) + '/' + n + ' 枚目：' : '';
+        var jobAt = 0;
         r2 = r2.then(function () {
+          jobAt = Date.now();
           if (n > 1) toast((k + 1) + ' / ' + n + ' 枚目を読んでいます');
           if (j.error) { setState(head + j.file + '：' + j.error); return { found: [], error: j.error }; }
           if (j.nums) { judgeMany(j.nums, 'pdf'); setState(head + 'PDF の文字から読みました'); lastPhoto = { found: j.nums, ms: 0, pdf: true }; return lastPhoto; }
           return readSlipPhoto(j.img, head);
-        }).then(function (r) { photoRun.push(Object.assign({ file: j.file }, r || {})); });
+        }).then(function (r) {
+          photoRun.push(Object.assign({ file: j.file }, r || {}));
+          r = r || {};
+          tlog('photo', { found: r.found ? r.found.length : 0, sec: Math.round((Date.now() - jobAt) / 100) / 10, how: r.pdf ? 'pdf' : r.bar ? 'bar' : 'ocr', rot: r.rotation, pending: r.pending ? r.pending.length : null, err: r.error });
+        });
       });
       return r2;
     }).then(function () {
@@ -3666,6 +3927,7 @@
     });
     p.then(function () {
       prog.hidden = true;
+      tlog('listRead', { files: per.length, sec: Math.round((performance.now() - t0) / 100) / 10, cands: per.reduce(function (a, x) { return a + x.cands.length; }, 0) });
       // 読み方ごと（写真・帯ごと）の結果を1つにまとめる。hits＝何回の読み方で出たか。
       // どの読み方で読めた番号も、写真の中の上下の位置（行の箱の真ん中）を持たせ、写真の順 → 上から下に並べる
       var lists = [], seqs = [];
@@ -3948,6 +4210,40 @@
   $('revSave').addEventListener('click', function () { reviewGood(function (g, fx) { saveXlsx('写真から一覧_' + stamp() + '.xlsx', listAoa(g, fx, { dates: reviewDates }), '一覧'); }); });
   $('revCancel').addEventListener('click', function () { $('review').hidden = true; reviewData = []; reviewPhotos = 0; reviewPhotoList = []; gapUnknown = false; $('gapNote').hidden = true; });
 
+  // ---------- 試験モード：記録と「気になった」。番号・画像は記録しない ----------
+  function tlog(e, d) { if (window.LPSTest) window.LPSTest.add(e, d); }
+  function paintTest() {
+    var T = window.LPSTest;
+    var info = window.LPSAuth && window.LPSAuth.info && window.LPSAuth.info();
+    var on = !!T && T.on();
+    $('markBtn').hidden = !on;
+    $('testBox').hidden = !T || !(on || (info && info.admin));
+    $('tSwitch').setAttribute('aria-checked', String(on));
+    $('tCount').textContent = T ? '残っている記録：' + T.count() + '件' : '';
+  }
+  $('tSwitch').addEventListener('click', function () { window.LPSTest.set(!window.LPSTest.on()); $('tText').hidden = true; paintTest(); });
+  $('tCopy').addEventListener('click', function () {
+    var text = window.LPSTest.text('画面 ' + window.innerWidth + 'x' + window.innerHeight + ' / ' + navigator.userAgent);
+    var fallback = function () { var t = $('tText'); t.hidden = false; t.value = text; t.focus(); t.select(); toast('下の文を長押しして、コピーしてください'); };
+    if (!navigator.clipboard) return fallback();
+    navigator.clipboard.writeText(text).then(function () { toast('記録をコピーしました。貼り付けて送ってください'); }, fallback);
+  });
+  $('tClear').addEventListener('click', function () {
+    ask('試験の記録を消します。よろしいですか', '消す', function () { window.LPSTest.clear(); $('tText').hidden = true; paintTest(); });
+  });
+  $('markBtn').addEventListener('click', function () { $('markMemo').value = ''; $('markAsk').hidden = false; });
+  $('markNo').addEventListener('click', function () { $('markAsk').hidden = true; });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-why]'), function (b) {
+    b.addEventListener('click', function () {
+      var sel = document.querySelector('.tabs [aria-selected="true"]');
+      tlog('mark', { why: b.getAttribute('data-why'), memo: $('markMemo').value.trim(), tab: sel ? sel.dataset.tab : '', src: running || '' });
+      $('markAsk').hidden = true; toast('記録しました');
+    });
+  });
+  $('moreBtn').addEventListener('click', function () { paintTest(); tlog('gear', {}); });
+  window.addEventListener('lpsauth', paintTest);
+  paintTest();
+
   // 試験用の入口（画面には出さない）
   window.__denpyo = {
     get list() { return list; }, get history() { return history; }, get listSrc() { return listSrc; },
@@ -3976,6 +4272,7 @@
     get undoCount() { return undoStack.length; },
     get hold() { return hold ? { kind: hold.kind, ms: hold.ms, left: hold.waiting ? hold.ms : Math.max(0, hold.until - Date.now()), waiting: hold.waiting, editing: hold.editing, shown: !$('hold').hidden } : null; },
     get settings() { return settings; },
+    many: function (ns) { judgeMany(ns, 'ocr'); }, // 試験用：複数の番号をまとめて出す
     judge: function (n, note) { judge(n, 'ocr', true, '', note); }, // 試験用：「要確認」つきの結果を出す
     get cam() { return Object.assign({ saved: store.get('cam', null), flipVisible: !$('flipBtn').hidden, mirrorClass: $('viewer').classList.contains('mirror'), videoTransform: getComputedStyle(video).transform }, camInfo); },
     ocrPhoto: function (img, mode) { return ocrPhoto(img, mode); }

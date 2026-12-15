@@ -9,9 +9,9 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <title>意見箱｜リプス・ワークス</title>
-<link rel="stylesheet" href="common.css?v=2">
+<link rel="stylesheet" href="common.css?v=3">
 <style>
-  * { box-sizing: border-box; border-radius: 0; }
+  * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
 
@@ -50,16 +50,32 @@
   /* 送信履歴 */
   .sheetbg { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .55); display: flex; justify-content: center; align-items: flex-start; padding: calc(12px + env(safe-area-inset-top)) 12px 12px; }
   .sheetbox { width: 100%; max-width: 480px; max-height: 100%; display: flex; flex-direction: column; background: #fff; border-top: 6px solid var(--brand); }
-  .sheethead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--rule); }
-  .sheethead h2 { margin: 0; font-family: var(--mincho); font-size: 20px; }
-  .sheethead button { width: 80px; height: 44px; border: 2px solid var(--brand); background: #fff; color: var(--brand); font: 700 15px var(--font); cursor: pointer; }
   .sheetnote { flex: none; margin: 0; padding: 8px 14px 0; font-size: 12px; color: #555; }
   #histList { list-style: none; margin: 0; padding: 0 14px; overflow-y: auto; overscroll-behavior: contain; }
   #histList li { padding: 10px 0; border-bottom: 1px solid var(--rule); }
   #histList li:last-child { border-bottom: 0; }
   .histat { font-size: 13px; color: #555; font-variant-numeric: tabular-nums; }
   .histtext { margin: 2px 0 0; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* ===== 12/15 デザインの刷新 ===== */
+  textarea, #send, .picks label, .slot { border-radius: 8px; }
+  textarea { border-width: 1px; }
+  .slot { border: 2px dashed var(--rule); color: var(--ink-soft); background: var(--soft); }
+  .slot.filled { border: 2px solid var(--ink); }
+  .divider { height: 1px; background: var(--rule); }
+  #who { color: var(--ink-soft); }
+  .picks label.off, #send:disabled { border-color: var(--rule); }
+  .slot button { border-radius: 0 6px 0 6px; }
+  /* 送信履歴：お知らせと同じ、画面いっぱいの形 */
+  .sheetbg { padding: 0; background: #fff; }
+  .sheetbox { max-width: 640px; height: 100%; margin: 0 auto; border: 0; }
+  .sheetnote { padding: 12px 16px 0; color: var(--ink-soft); }
+  #histList { flex: 1; min-height: 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #histList li { margin-bottom: 10px; padding: 12px 16px; border: 1px solid var(--rule); border-radius: 10px; }
+  #histList li:last-child { border-bottom: 1px solid var(--rule); }
+  .histat { color: var(--ink-soft); }
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
 <header class="bar">
@@ -85,7 +101,7 @@
 <nav class="bottom"><a class="back" id="backBtn" href="index.html" aria-label="アプリを選ぶ画面に戻る">‹ 戻る</a><button type="button" id="histBtn" aria-haspopup="dialog" aria-controls="histPanel">送信履歴</button></nav>
 <div class="sheetbg" id="histPanel" role="dialog" aria-modal="true" aria-labelledby="histTitle" hidden>
   <div class="sheetbox">
-    <div class="sheethead"><h2 id="histTitle">送信履歴</h2><button type="button" id="histClose">閉じる</button></div>
+    <div class="xhead"><div class="xtitle"><span class="en">HISTORY</span><h2 id="histTitle">送信履歴</h2></div><button type="button" class="xclose" id="histClose" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <p class="sheetnote">この端末から送った分です（新しい順・50件まで）。写真は残しません。</p>
     <ul id="histList"></ul>
   </div>

@@ -9,9 +9,9 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <title>マイページ｜リプス・ワークス</title>
-<link rel="stylesheet" href="common.css?v=2">
+<link rel="stylesheet" href="common.css?v=3">
 <style>
-  * { box-sizing: border-box; border-radius: 0; }
+  * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { font-family: var(--font); color: #000; background: #fff; line-height: 1.5; -webkit-text-size-adjust: 100%; }
   /* すべて固定の高さ。編集の前後で、どの部品も動かない */
@@ -36,7 +36,15 @@
   #msg[data-kind="ok"] { border-left-color: #0B7A3E; background: #EDF7F1; font-weight: 700; }
   #msg[data-kind="error"] { border-left-color: var(--brand); background: #FDEEEE; color: #8A0000; font-weight: 700; }
   #name:focus-visible, button:focus-visible { outline: 3px solid #FFB400; outline-offset: 2px; }
+
+  /* ===== 12/15 デザインの刷新 ===== */
+  .label, label { color: var(--ink); font-family: var(--mincho); font-size: 15px; }
+  #name, .btns button, .ask-box { border-radius: 8px; }
+  #name[readonly] { border-radius: 0; }
+  #mail { color: var(--ink-soft); }
+  .btns button:disabled { border-color: var(--rule); }
 </style>
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
 <header class="bar">

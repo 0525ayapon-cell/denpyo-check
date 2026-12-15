@@ -1,23 +1,21 @@
 /* 意見箱・マイページ・管理者画面で共通の見た目。ここを直すと全部に効く。画面だけの違いは、各画面の <style> に書く。
    このファイルを直したら、読み込む側の common.css?v= の番号を1つ上げる（古いものが混ざらないように） */
 :root {
-  --brand: #D90000; --band: #E44E4E; --ink: #222; --rule: #DDD;
-  --font: "Segoe UI", Verdana, "游ゴシック", YuGothic, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-  --mincho: "Times New Roman", "游明朝", "Yu Mincho", YuMincho, "Hiragino Mincho ProN", serif;
+  /* 色と字は theme.css で決める */
 }
 html, body { margin: 0; }
 /* 上（題字と赤い帯）と下（押すもの）は固定。あいだの main だけが動く */
 body { height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow: hidden; }
 .redband .en { font-family: var(--mincho); font-size: 19px; letter-spacing: .12em; }
 .redband .ja { font-size: 12px; font-weight: 700; letter-spacing: .1em; }
-.redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 14px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
+.redband { flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 16px; background: var(--band); color: #fff; white-space: nowrap; overflow: hidden; }
 .logo { flex: none; width: 44px; height: 44px; }
 .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .titles { display: flex; flex-direction: column; line-height: 1.25; font-family: var(--mincho); }
 .company { font-size: 11px; color: #444; white-space: nowrap; }
 h1 { margin: 0; font-size: 18px; color: #333; white-space: nowrap; }
 .bar { flex: none; display: flex; align-items: center; gap: 10px; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0; }
-.bottom { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; border-top: 2px solid var(--ink); background: #fff; padding: 7px 15px calc(7px + env(safe-area-inset-bottom)); }
+.bottom { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; border-top: 1px solid var(--rule); background: #fff; padding: 7px 15px calc(7px + env(safe-area-inset-bottom)); }
 .bottom > * { display: flex; align-items: center; justify-content: center; height: 46px; margin: 0; padding: 0; border: 2px solid var(--ink); background: #fff; color: var(--ink); text-decoration: none; font-family: var(--font); font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
 .bottom > .back, .bottom > .brand { border-color: var(--brand); color: var(--brand); }
 .bottom > :disabled { border-color: #CCC; color: #999; cursor: default; }

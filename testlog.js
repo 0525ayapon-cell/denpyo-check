@@ -1,4 +1,4 @@
-// 試験モードの記録（管理者がこの端末でオンにしたときだけ）。端末の中に残し、どこにも送らない。
+// 試験モードの記録（管理者画面か伝票チェックの歯車でオンにするか、アドレスに ?test=1 を付けて開いた端末だけ）。端末の中に残し、どこにも送らない。
 // 伝票番号・画像・名前は入れない。念のため、長い数字とメールアドレスは伏せてから残す。
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -6,6 +6,7 @@
     var T = factory();
     var log = T.create(root.localStorage, Date.now);
     root.LPSTest = log;
+    if (/[?&]test=1\b/.test((root.location && root.location.search) || '')) log.set(true);
     root.addEventListener('error', function (e) {
       log.add('error', { at: String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0), msg: e.message });
     });
@@ -20,7 +21,33 @@
   }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var MAX = 300, ON = 'lps.test', LOG = 'lps.testlog';
+  var MAX = 2000, ON = 'lps.test', LOG = 'lps.testlog';
+  var VER = '1215b'; // 記録がどの版のものか分かるように、記録の取り方か画面を変えたら書き換える
+  // 記録の頭に付ける数え上げ
+  function summary(list) {
+    var n = {}, via = {}, why = {}, secs = [];
+    list.forEach(function (r) {
+      n[r.e] = (n[r.e] || 0) + 1;
+      if (r.e === 'read') {
+        via[r.via] = (via[r.via] || 0) + 1;
+        if (r.again) n.again = (n.again || 0) + 1; else if (r.hit) n.hit = (n.hit || 0) + 1; else n.miss = (n.miss || 0) + 1;
+        if (r.check) n.check = (n.check || 0) + 1;
+        if (typeof r.sec === 'number') secs.push(r.sec);
+      }
+      if (r.e === 'mark') why[r.why] = (why[r.why] || 0) + 1;
+      if (r.e === 'photo' && !r.found) n.photoNone = (n.photoNone || 0) + 1;
+    });
+    secs.sort(function (a, b) { return a - b; });
+    var join = function (o) { return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join('・') || 'なし'; };
+    var c = function (k) { return n[k] || 0; };
+    return [
+      '読み取り ' + c('read') + '回（あり ' + c('hit') + '・なし ' + c('miss') + '・読み取り済み ' + c('again') + '・要確認 ' + c('check') + '）読み方: ' + join(via),
+      'カメラで読むまでの秒：' + (secs.length ? '真ん中 ' + secs[Math.floor(secs.length / 2)] + '・最長 ' + secs[secs.length - 1] + '（' + secs.length + '回）' : 'なし'),
+      '読めなかった ' + c('unread') + '・読み取り後の直し ' + c('fix') + '・読めなかった分の手入力 ' + c('unreadFixed') + '・「次へ」で飛ばした ' + c('skip'),
+      '写真 ' + c('photo') + '枚（番号なし ' + c('photoNone') + '）・エラー ' + c('error') + '・カメラの失敗 ' + c('cameraError'),
+      '気になった ' + c('mark') + '回: ' + join(why)
+    ];
+  }
   function clean(v) {
     return String(v).replace(/[^\s()<>]+@[^\s()<>]+/g, '@').replace(/\d(?:[\d\- ]{2,}\d)/g, '#').slice(0, 120);
   }
@@ -50,9 +77,9 @@
           var rest = Object.keys(r).filter(function (k) { return k !== 't' && k !== 'e'; }).map(function (k) { return k + '=' + r[k]; });
           return at + ' ' + r.e + (rest.length ? ' ' + rest.join(' ') : '');
         });
-        return ['【試験モードの記録】' + lines.length + '件（番号・画像・名前は入っていません）', head || ''].concat(lines).join('\n');
+        return ['【試験モードの記録】' + lines.length + '件（番号・画像は入っていません）版 ' + VER, head || '', '--- まとめ ---'].concat(summary(read()), ['--- 記録 ---'], lines).join('\n');
       }
     };
   }
-  return { MAX: MAX, clean: clean, create: create };
+  return { MAX: MAX, VER: VER, clean: clean, create: create, summary: summary };
 });
