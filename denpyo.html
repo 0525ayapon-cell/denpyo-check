@@ -80,7 +80,7 @@
   /* 内カメは鏡のように見せる（表示だけ。文字を読むのは反転していない元の映像） */
   .viewer.mirror video { transform: scaleX(-1); }
   .viewer .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #DDDDDD; padding: 20px; font-size: 15px; }
-  .guide { position: absolute; left: 5%; width: 90%; top: 22%; height: 56%; border: 3px solid var(--guide); border-radius: 6px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .38); pointer-events: none; }
+  .guide { position: absolute; left: 0; width: 100%; top: 0; height: 100%; border: 0; pointer-events: none; } /* 読み取りは映像の全体（暗くしない・向きの設定なし） */
   .guide[hidden] { display: none; }
   .scanline { position: absolute; left: 4%; right: 4%; height: 2px; top: 50%; background: var(--guide); opacity: .8; }
   @media (prefers-reduced-motion: no-preference) {
@@ -928,6 +928,23 @@
   .testbox .switch[aria-checked="true"] { background: var(--brand); }
   .testbox .switch[aria-checked="true"]::after { left: 27px; }
   .testbox textarea { width: 100%; height: 8em; font-size: 12px; }
+
+  /* ===== みんなで共有 ===== */
+  .sharebox { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; }
+  .sharebox h3 { margin: 0 0 6px; font-size: 16px; }
+  .sharebox p { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); }
+  .sharebox .actions { margin: 0; }
+  .sharebox .btn { min-height: 44px; }
+  .sharesheet { position: fixed; inset: 0; z-index: 35; background: #fff; display: flex; flex-direction: column; }
+  .sharesheet ul { flex: 1; min-height: 0; margin: 0; padding: 12px; list-style: none; overflow-y: auto; }
+  .sharesheet li { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; }
+  .sharesheet li b { display: block; font-size: 16px; }
+  .sharesheet li small { color: var(--ink-soft); font-size: 12px; }
+  .sharesheet li .btn { flex: none; min-width: 72px; }
+  /* 設定は項目ごとの見出し（読み取り・結果の表示・音と声・一覧と記録）で、全部を開いたまま出す */
+  .setgroup { margin: 18px 0 4px; padding: 0 0 4px; border-bottom: 2px solid var(--ink); font-family: var(--mincho); font-size: 15px; }
+  .holdrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font-weight: 700; }
+  details.settings > summary { list-style: none; }
 </style>
 <link rel="stylesheet" href="theme.css?v=1">
 </head>
@@ -963,7 +980,6 @@
         <div class="empty" id="empty">「カメラを起動」を押して、<br>伝票番号を黄色い枠に入れてください。</div>
         <div class="guide" id="guide" hidden><div class="scanline"></div></div>
         <div class="hintline" id="hintline" hidden></div>
-        <button class="shape" id="shapeBtn" type="button" hidden>枠を縦に</button>
         <div class="perf" id="perf" hidden></div>
         <canvas class="still" id="stillCv" hidden></canvas>
         <div class="vover">
@@ -1023,14 +1039,18 @@
         </form>
       </div>
 
-      <details class="settings">
-        <summary>読み取りの設定</summary>
+      <details class="settings" open>
+        <summary>読み取りの設定（すべての一覧に使われます）</summary>
+        <h4 class="setgroup">読み取り</h4>
         <label class="swrow"><input type="checkbox" role="switch" id="optCheck" checked> 最後の1桁の検算（チェックデジット）が合わない番号は捨てる</label>
         <label class="swrow"><input type="checkbox" role="switch" id="optOcr" checked> 数字の文字を読む（切るとバーコードだけ）</label>
-        <label class="swrow"><input type="checkbox" role="switch" id="optSound" checked> 結果を音と振動で知らせる</label>
         <label class="swrow"><input type="checkbox" role="switch" id="optStill"> 番号らしい数字を見つけたら映像を止め、ピントの合ったコマで念入りに読む（止めて読む）</label>
+        <h4 class="setgroup">結果の表示</h4>
+        <div class="holdrow"><span id="holdSum">あり 5秒・なし 1秒</span><button class="btn small" id="holdFromSet" type="button">表示時間を変える</button></div>
+        <h4 class="setgroup">音と声</h4>
+        <label class="swrow"><input type="checkbox" role="switch" id="optSound" checked> 結果を音と振動で知らせる</label>
         <label class="swrow" id="optSpeakRow"><input type="checkbox" role="switch" id="optSpeak" checked> 置き場所（束-順番）を声で読み上げる</label>
-        <p><button class="btn small" id="holdFromSet" type="button">あり・なしの表示時間を変える</button></p>
+        <h4 class="setgroup">一覧と記録</h4>
         <label class="holdset">作れる一覧の数（上限） <input type="number" id="optMaxLists" min="1" max="30" step="1" value="10" inputmode="numeric"> 個</label>
         <label class="holdset">「読めなかった」の記録を残す数 <input type="number" id="optMaxUnread" min="0" max="200" step="1" value="30" inputmode="numeric"> 件</label>
         <div class="savebar"><span class="savenote" id="setNote" role="status">まだ保存していません</span><button class="btn primary" id="setSave" type="button" disabled>保存</button></div>
@@ -1043,7 +1063,7 @@
         <div class="actions"><button class="btn" id="tCopy" type="button">記録をコピー</button><button class="btn" id="tClear" type="button">記録を消す</button></div>
         <textarea id="tText" readonly hidden></textarea>
       </div>
-      <p class="note">読み取った番号はこの端末の中だけで扱い、外へは送りません。読み取り用の部品もこのページと同じ場所に置いてあり、インターネットのほかの場所にはつなぎません。</p>
+      <p class="note">読み取った番号はこの端末の中で扱い、「共有」した一覧だけ、番号と読んだ記録を承認済みの人に見せます。画像は送りません。読み取り用の部品もこのページと同じ場所に置いてあり、インターネットのほかの場所にはつなぎません。</p>
       </div>
     </div>
   </section>
@@ -1053,6 +1073,16 @@
     <div class="sheet">
       <div class="lhead"><h2>照合に使う一覧</h2></div>
       <div class="lstat none" id="listSummary"><b>まだ一覧がありません</b><p>伝票の照合を始めるために、一覧を読み込んでください。</p></div>
+      <div class="sharebox" id="shareBox" hidden>
+        <h3 class="sq">みんなで共有</h3>
+        <p id="shState"></p>
+        <div class="actions">
+          <button class="btn primary small" id="shPut" type="button">この一覧を共有する</button>
+          <button class="btn small" id="shUse" type="button">共有の一覧を使う</button>
+          <button class="btn small" id="shPull" type="button" hidden>共有の最新を取り込む</button>
+          <button class="btn small danger" id="shStop" type="button" hidden>共有をやめる</button>
+        </div>
+      </div>
       <div class="editpanel" id="editPanel" hidden>
         <h3>一覧「<span id="editName"></span>」</h3>
         <div class="actions">
@@ -1216,6 +1246,10 @@
     <button class="btn" type="button" id="markNo">やめる</button>
   </div>
 </div>
+<div class="sharesheet" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" hidden>
+  <div class="xhead"><div class="xtitle"><span class="en">SHARE</span><h2 id="shTitle">共有の一覧</h2></div><button type="button" class="xclose" id="shClose" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <ul id="shList"></ul>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 <div class="ask" id="ask" role="alertdialog" aria-labelledby="askMsg" hidden>
   <p id="askMsg"></p>
@@ -1377,6 +1411,7 @@
       $(x[2]).style.visibility = d ? 'visible' : 'hidden';
     });
     if (typeof paintSecs === 'function') paintSecs();
+    $('holdSum').textContent = 'あり ' + settings.holdOk + '秒・なし ' + settings.holdNg + '秒';
   }
   SET_IDS.concat(HOLD_IDS).forEach(function (id) {
     $(id).addEventListener('input', paintDirty);
@@ -1636,7 +1671,13 @@
   }
   // force：手入力・写真のときは、続けて同じ番号でも出し直す
   // extra：判定の下に添える一言（確定までの秒数など）
-  var lastReadAt = 0; // 試験の記録：前の読み取りからの秒
+  var lastReadAt = 0, holdEndAt = 0, barFirst = {}; // 試験の記録：前の読み取りからの秒・表示が終わった時刻・バーコードを初めて見た時刻
+  // 一覧の中でいちばん近い番号との違いの桁数（3桁まで。読み違いの疑いを見分ける）。無ければ null
+  function nearDist(n) {
+    var best = null;
+    for (var i = 0; i < list.length; i++) { var d = C.digitDistance(n, list[i]); if (d <= 3 && (best === null || d < best)) best = d; }
+    return best;
+  }
   function judge(n, via, force, extra, note) {
     if (!force && isHeld()) return; // 結果を止めて見せている間は次を読まない
     if (typeof live !== 'undefined') { live.unread = null; live.sightAt = null; } // 読めた：それまでの「読めなかったかもしれない」候補は捨てる
@@ -1647,11 +1688,12 @@
     var before = seen[n];
     if (window.LPSTest) { // 試験の記録：番号は入れない
       var took = /約 ([\d.]+) 秒/.exec(extra || '');
-      window.LPSTest.add('read', { via: via, src: running || 'still', hit: ok, again: !!before, sec: took ? Number(took[1]) : null, check: !!note, gap: lastReadAt ? Math.round((now - lastReadAt) / 100) / 10 : null });
+      var barSec = via === 'bar' && barFirst[n] ? Math.round((now - barFirst[n]) / 100) / 10 : null;
+      window.LPSTest.add('read', { via: via, src: running || 'still', hit: ok, again: !!before, sec: took ? Number(took[1]) : barSec, check: !!note, gap: lastReadAt ? Math.round((now - lastReadAt) / 100) / 10 : null, wait: holdEndAt ? Math.round((now - holdEndAt) / 100) / 10 : null, chk: C.checkDigitOk(n), near: !ok && !before ? nearDist(n) : null });
       lastReadAt = now;
     }
     if (before) {
-      var at0 = paintVerdict(n, 'again', timeStr(before.t) + ' に読んだ番号です（履歴には足しません）', before.note);
+      var at0 = paintVerdict(n, 'again', timeStr(before.t) + (before.by ? '（' + before.by + 'さん）' : '') + ' に読んだ番号です（履歴には足しません）', before.note);
       if (at0) sayPos('よみとりずみ ' + C.bundleSpeech(posOf[n]), at0.label);
       lastShown = { n: n, h: before }; camBundle = null; renderCamBund();
       beep(ok);
@@ -1663,6 +1705,7 @@
     var rec = { t: now, n: n, ok: ok, via: via };
     if (note) rec.note = note;
     history.unshift(rec); seen[n] = rec; saveState();
+    shEnqueue(rec);
     lastShown = { n: n, h: rec }; camBundle = null;
     beep(ok);
     if (at) sayPos(C.bundleSpeech(posOf[n]), at.label);
@@ -1717,6 +1760,7 @@
     var left = hold.waiting ? hold.ms : hold.until - Date.now();
     if (left <= 0) {
       if (lastShown) shownAt[lastShown.n] = Date.now(); // 読み上げのぶん長く止めても、映したままの同じ伝票を出し直さない
+      tlog('holdEnd', { kind: hold.kind, ms: hold.ms });
       endHold(); return;
     }
     $('holdBar').style.transform = 'scaleX(' + (left / hold.ms).toFixed(3) + ')';
@@ -1727,6 +1771,7 @@
   function endHold(keepBadge) {
     clearTimeout(holdTimer);
     var was = !!hold;
+    if (was) holdEndAt = Date.now();
     hold = null;
     $('hold').hidden = true; $('nextBtn').hidden = true;
     if (!live.stilling) $('stillCv').hidden = true;
@@ -2156,7 +2201,7 @@
   // 検算の合わない候補だけ見えた・何も読めなかった伝票は、画像つきで「読めなかった」として残す。
   // 同じ伝票（候補が同じか1桁〜2桁ちがい・候補なしなら続けて6秒以内）は1件にまとめる。残す数は設定（maxUnread）で、あふれたら古いほうから消す
   function addUnread(hint, img, via) {
-    if (window.LPSTest) window.LPSTest.add('unread', { via: via, hasHint: !!hint });
+    if (window.LPSTest) window.LPSTest.add('unread', { via: via, hasHint: !!hint, near: hint ? nearDist(hint) : null });
     var cap = settings.maxUnread;
     if (!(cap > 0)) return null;
     var now = Date.now();
@@ -2193,6 +2238,7 @@
     tlog('unreadFixed', { via: h.via, near: h.hint ? C.digitDistance(h.hint, d) : null });
     h.n = d; h.unread = false; h.fixed = true; h.from = ''; delete h.img; delete h.hint; delete h.count;
     h.ok = !!listIndex[d];
+    shEnqueue(h);
     shownAt[d] = Date.now();
     lastShown = { n: d, h: h }; camBundle = null;
     commitHistory();
@@ -2216,7 +2262,7 @@
     toast(C.formatNumber(d) + ' に直しました：' + (h.ok ? 'あり' + (posOf[d] ? '（' + C.bundleOf(posOf[d]).label + '）' : '') : 'なし') + (C.checkDigitOk(d) ? '' : '（要確認：検算が合いません）'));
     return true;
   }
-  function histVia(h) { return (VIA[h.via] || h.via) + (h.note ? '（' + h.note + '）' : '') + (h.fixed ? '・手で修正' : ''); }
+  function histVia(h) { return (h.by ? h.by + 'さん・' : '') + (VIA[h.via] || h.via) + (h.note ? '（' + h.note + '）' : '') + (h.fixed ? '・手で修正' : ''); }
   var histDirty = false;
   function renderHistory() {
     if (editor && editor.where === 'hist') { histDirty = true; return; }
@@ -2595,6 +2641,7 @@
     $('lsNew').title = $('lsDup').title = lsMeta.items.length >= settings.maxLists ? '作れる一覧は ' + settings.maxLists + ' 個までです（設定で変えられます）' : '';
     $('lsDel').title = lsMeta.items.length <= 1 ? '最後の1つは消せません' : '';
     $('editName').textContent = lsNameOf(lsMeta.active);
+    shPaint();
   }
   function switchList(id) {
     if (id === lsMeta.active || !lsMeta.items.some(function (x) { return x.id === id; })) { renderLists(); return; }
@@ -2604,6 +2651,7 @@
     store.del('L.' + id);
     applyState(st);
     renderLists(); toast('一覧「' + lsNameOf(id) + '」に切り替えました');
+    shSchedule(500);
     if (listEdit) takeEditSnap();
   }
   function freshId() { lsMeta.seq = (lsMeta.seq || lsMeta.items.length) + 1; return 'l' + lsMeta.seq + '_' + Date.now().toString(36); }
@@ -2650,6 +2698,140 @@
       if (id) switchList(id);
     });
   });
+
+  // ---------- みんなで共有（一覧と、読んだ番号の履歴。画像は送らない） ----------
+  // 共有した一覧だけ、番号と「いつ・だれが読んだか」がサーバーの表に置かれ、承認済みの人どうしで反映される。
+  // 同じ番号は最初に読んだ人の記録を残す。読めなかった伝票の画像・候補の番号は共有しない。
+  function shActive() { return lsMeta.items.filter(function (x) { return x.id === lsMeta.active; })[0]; }
+  function shFail(r) {
+    var e = r && r.error;
+    if (e === 'week') return '今週の番号の確認が済んでいません。選ぶ画面から開き直してください';
+    if (e === 'offline') return '電波がありません。つながる場所でもう一度';
+    if (e === 'bad') return 'まだ使えません。管理者がサーバーを更新すると使えます';
+    if (e === 'notfound') return '共有の一覧が見つかりません（消されたかもしれません）';
+    if (e === 'full') return '共有の一覧が多すぎます。管理者に伝えてください';
+    if (e === 'denied') return 'この操作はできません';
+    if (e === 'noauth') return 'ログインしていないので使えません';
+    return 'つながりませんでした。少し待ってもう一度';
+  }
+  function shCall(data) {
+    if (!window.LPSAuth || !window.LPSAuth.send) return Promise.resolve({ ok: false, error: 'noauth' });
+    return window.LPSAuth.send(Object.assign({ action: 'share' }, data)).then(function (r) {
+      if (r && r.error === 'auth') { try { window.LPSAuth.relogin(); } catch (e) {} }
+      return r || { ok: false, error: 'network' };
+    }, function () { return { ok: false, error: navigator.onLine === false ? 'offline' : 'network' }; });
+  }
+  function shDate(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function shPaint() {
+    var box = $('shareBox');
+    if (!window.LPSAuth) { box.hidden = true; return; }
+    box.hidden = false;
+    var it = shActive(); if (!it) return;
+    $('shPut').textContent = it.shared ? 'この端末の一覧で共有を更新' : 'この一覧を共有する';
+    $('shPull').hidden = !(it.shared && it.remote && it.remote > (it.base || 0));
+    $('shStop').hidden = !it.shared;
+    var wait = it.q && it.q.length ? '（送信待ち ' + it.q.length + ' 件）' : '';
+    $('shState').textContent = it.shared
+      ? '共有中：読んだ番号は自動でみんなに反映されます' + wait + '。' + (it.remote ? '一覧の更新：' + (it.remoteBy ? it.remoteBy + 'さん・' : '') + shDate(it.remote) : '')
+      : '共有していません。共有すると、一覧と読んだ番号の履歴を承認済みの人が見られます（画像は共有しません）。';
+  }
+  function shEnqueue(rec) {
+    var it = shActive();
+    if (!it || !it.shared || !rec || rec.shared || rec.unread || !rec.n) return;
+    it.q = it.q || [];
+    if (it.q.some(function (x) { return x.n === rec.n; })) return;
+    it.q.push({ n: rec.n, ok: !!rec.ok, via: rec.via, t: rec.t });
+    if (it.q.length > 600) it.q.shift();
+    saveMeta(); shSchedule(2500);
+  }
+  var shTimer = null, shBusy = false;
+  function shSchedule(ms) { clearTimeout(shTimer); shTimer = setTimeout(function () { shSync(false); }, ms); }
+  // 自分の分を送り、ほかの人の分を受け取って履歴に入れる
+  function shSync(manual) {
+    var it = shActive();
+    if (!it || !it.shared || shBusy) return Promise.resolve(false);
+    shBusy = true;
+    var sending = (it.q || []).slice(0, 50), listId = it.id;
+    return shCall({ op: 'sync', id: it.shared, since: it.seq || 0, rows: sending }).then(function (r) {
+      shBusy = false;
+      var cur = shActive();
+      if (!r.ok || !cur || cur.id !== listId) { if (manual || (r && r.error === 'notfound')) toast(shFail(r)); return false; }
+      cur.q = (cur.q || []).slice(sending.length);
+      cur.seq = r.seq; cur.remote = r.list.updated; cur.remoteBy = r.list.by;
+      var added = 0;
+      r.rows.forEach(function (x) {
+        if (seen[x.n]) return;
+        history.push({ t: x.t, n: x.n, ok: !!listIndex[x.n], via: x.via, by: x.by, shared: true }); added++;
+      });
+      if (added) { history.sort(function (a, b) { return b.t - a.t; }); commitHistory(); if (manual) toast('ほかの人が読んだ ' + added + ' 件を反映しました'); }
+      saveMeta(); shPaint();
+      tlog('share', { sent: sending.length, got: r.rows.length, added: added });
+      if (cur.q.length || r.more) shSchedule(300);
+      return true;
+    });
+  }
+  setInterval(function () { if (!document.hidden) shSync(false); }, 20000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) shSchedule(500); });
+  $('shPut').addEventListener('click', function () {
+    var it = shActive();
+    if (!list.length) { toast('一覧が空です。先に一覧を読み込んでください'); return; }
+    ask('一覧「' + it.name + '」の番号 ' + list.length + ' 件と、読んだ番号の履歴（いつ・だれが読んだか）を、承認済みの全員が見られる形で共有します。画像は共有しません。よろしいですか', '共有する', function () {
+      shCall({ op: 'put', id: it.shared || undefined, name: it.name, nums: list.slice() }).then(function (r) {
+        if (!r.ok) { toast(shFail(r)); return; }
+        var first = !it.shared;
+        it.shared = r.id; it.base = it.remote = r.updated; it.remoteBy = '';
+        if (first) { it.seq = 0; it.q = history.filter(function (h) { return !h.unread && h.n && !h.shared; }).map(function (h) { return { n: h.n, ok: !!h.ok, via: h.via, t: h.t }; }).reverse().slice(-600); }
+        saveMeta(); shPaint(); toast('共有しました'); shSync(true);
+      });
+    });
+  });
+  $('shPull').addEventListener('click', function () {
+    var it = shActive();
+    shCall({ op: 'get', id: it.shared }).then(function (r) {
+      if (!r.ok) { toast(shFail(r)); return; }
+      setList(r.list.nums, '共有の一覧を取り込みました');
+      it.base = it.remote = r.list.updated; it.remoteBy = r.list.by; saveMeta(); shPaint();
+    });
+  });
+  $('shStop').addEventListener('click', function () {
+    var it = shActive();
+    ask('この端末の一覧「' + it.name + '」の共有をやめます（サーバーに置いた分は残ります。この端末の一覧と履歴は変わりません）', 'やめる', function () {
+      delete it.shared; delete it.seq; delete it.q; delete it.remote; delete it.remoteBy; delete it.base;
+      saveMeta(); shPaint();
+    });
+  });
+  $('shUse').addEventListener('click', function () {
+    shCall({ op: 'lists' }).then(function (r) {
+      if (!r.ok) { toast(shFail(r)); return; }
+      var ul = $('shList'); ul.textContent = '';
+      if (!r.lists.length) { var e = document.createElement('li'); e.textContent = '共有されている一覧はまだありません。'; ul.appendChild(e); }
+      r.lists.forEach(function (x) {
+        var li = document.createElement('li'), t = document.createElement('div');
+        var b = document.createElement('b'); b.textContent = x.name;
+        var s = document.createElement('small'); s.textContent = x.count + ' 件・' + (x.by ? x.by + 'さん・' : '') + shDate(x.updated);
+        t.appendChild(b); t.appendChild(s);
+        var u = document.createElement('button'); u.type = 'button'; u.className = 'btn primary small'; u.textContent = '使う';
+        u.addEventListener('click', function () { shUseList(x); });
+        li.appendChild(t); li.appendChild(u); ul.appendChild(li);
+      });
+      $('shareSheet').hidden = false; $('shClose').focus();
+    });
+  });
+  $('shClose').addEventListener('click', function () { $('shareSheet').hidden = true; });
+  function shUseList(x) {
+    $('shareSheet').hidden = true;
+    var mine = lsMeta.items.filter(function (i) { return i.shared === x.id; })[0];
+    if (mine) { guardList(function () { switchList(mine.id); shSync(true); }); return; }
+    shCall({ op: 'get', id: x.id }).then(function (r) {
+      if (!r.ok) { toast(shFail(r)); return; }
+      guardList(function () {
+        var id = newList(r.list.name, { list: r.list.nums, listFix: [], history: [] });
+        if (!id) return;
+        lsMeta.items.forEach(function (i) { if (i.id === id) { i.shared = x.id; i.seq = 0; i.q = []; i.base = i.remote = r.list.updated; i.remoteBy = r.list.by; } });
+        saveMeta(); switchList(id); shSync(true);
+      });
+    });
+  }
   $('lsDel').addEventListener('click', function () {
     if (lsMeta.items.length <= 1) return;
     var nm = lsNameOf(lsMeta.active);
@@ -3188,14 +3370,13 @@
   var shape = store.get('shape', 'h') === 'v' ? 'v' : 'h';
   // 枠（映像の画素で）。横長は幅88%・縦横比 3.2:1（高さは映像の60%まで）
   function isCover() { return getComputedStyle(video).objectFit === 'cover' && video.clientWidth > 0 && video.clientHeight > 0; }
-  function guideRect(vw, vh, shp) {
-    var A = 3.2, w, h, sw = vw, sh = vh;
+  function guideRect(vw, vh) { // 読み取る範囲＝映っている全体（カメラの表示で切れている所は除く）
+    var w, h, sw = vw, sh = vh;
     if (isCover()) {
       var k = Math.max(video.clientWidth / vw, video.clientHeight / vh);
       sw = Math.min(vw, video.clientWidth / k); sh = Math.min(vh, video.clientHeight / k);
     }
-    if (shp === 'v') { h = sh * 0.88; w = Math.min(h / A, sw * 0.6); }
-    else { w = sw * 0.88; h = Math.min(w / A, sh * 0.6); }
+    w = sw; h = sh;
     return { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), w: Math.round(w), h: Math.round(h) };
   }
   function placeGuide() {
@@ -3204,7 +3385,7 @@
     var bw = video.clientWidth, bh = video.clientHeight;
     var k = (isCover() ? Math.max : Math.min)(bw / vw, bh / vh), dw = vw * k, dh = vh * k;
     var ox = (bw - dw) / 2, oy = (bh - dh) / 2;
-    var r = guideRect(vw, vh, shape);
+    var r = guideRect(vw, vh);
     g.style.left = (ox + r.x * k) + 'px'; g.style.width = (r.w * k) + 'px';
     g.style.top = (oy + r.y * k) + 'px'; g.style.height = (r.h * k) + 'px';
   }
@@ -3216,20 +3397,13 @@
   video.addEventListener('loadedmetadata', fitViewer);
   video.addEventListener('resize', fitViewer);
   window.addEventListener('resize', placeGuide);
-  function setShape(s) {
-    shape = s; store.set('shape', s);
-    $('shapeBtn').textContent = s === 'v' ? '枠を横に' : '枠を縦に';
-    live.rot = { hit: null, tried: 0 }; live.aiRot = null;
-    ocrVoter.reset();
-    placeGuide();
-  }
-  $('shapeBtn').addEventListener('click', function () { setShape(shape === 'v' ? 'h' : 'v'); $('hintline').hidden = true; });
+  function resetTurn() { live.rot = { hit: null, tried: 0 }; live.aiRot = null; live.turn = 0; ocrVoter.reset(); placeGuide(); }
 
   // 映像の一部を canvas に写す。useGuide：枠の中だけ。maxLong：長い辺の上限（小さければ2倍まで拡大）
   function grabTo(canvas, ctx, useGuide, maxLong, maxUp) {
     var vw = video.videoWidth, vh = video.videoHeight;
     if (!vw || !vh || video.readyState < 2) return null;
-    var r = useGuide ? guideRect(vw, vh, shape) : { x: 0, y: 0, w: vw, h: vh };
+    var r = useGuide ? guideRect(vw, vh) : { x: 0, y: 0, w: vw, h: vh };
     var k = Math.min(maxUp, maxLong / Math.max(r.w, r.h));
     canvas.width = Math.max(1, Math.round(r.w * k)); canvas.height = Math.max(1, Math.round(r.h * k));
     ctx.imageSmoothingQuality = 'high';
@@ -3248,6 +3422,7 @@
       var gray = C.rgbaToGray(bctx.getImageData(0, 0, g.w, g.h).data, g.w, g.h);
       var nums = findBarcodes(bwork, gray, g.w, g.h, barNo % 5 === 0);
       var now = Date.now();
+      nums.forEach(function (n) { if (!barFirst[n] || now - barFirst[n] > 15000) barFirst[n] = now; });
       var okNow = barVoter.add(nums, now);
       if (okNow.length) judgeMany(okNow, 'bar');
       if (bd && !bdBusy) {
@@ -3256,7 +3431,7 @@
           var found = [];
           rs.forEach(function (r) {
             var n = C.numberFromBarcode(r.rawValue);
-            if (n) found.push(n);
+            if (n) { found.push(n); if (!barFirst[n] || Date.now() - barFirst[n] > 15000) barFirst[n] = Date.now(); }
           });
           var okBd = barVoter.add(found, Date.now());
           if (okBd.length) judgeMany(okBd, 'bar');
@@ -3437,7 +3612,7 @@
     if (isHeld()) { ocrTimer = setTimeout(ocrLoop, 150); return; } // 結果を止めて見せている間は読まない
     var mine = runId, t0 = performance.now();
     // 動画ファイルは枠がないので、前のコマの「行の向き」の手がかりで横向き・縦向きを選ぶ
-    var shp = running === 'camera' ? shape : (live.turn >= 2 ? 'v' : 'h');
+    var shp = live.turn >= 2 ? 'v' : 'h'; // 縦向きの文字が続けば、縦向きから試す（設定は要らない）
     var rot = C.nextRotation(shp, live.rot);
     var rc = C.nextRecipe(live.rot), recipe = RECIPES[rc];
     var g = grabTo(work, wctx, running === 'camera', 1300, 2);
@@ -3539,8 +3714,8 @@
       $('perf').textContent = '1回 ' + (ms / 1000).toFixed(2) + '秒（平均 ' + (avg / 1000).toFixed(2) + '）・' + rot + '°';
       setState(good.length ? '番号を読んでいます（同じ番号が2回そろうと確定）' : (found.length ? '番号らしい数字があります。枠の中で止めてください' : '伝票番号を探しています'));
       // 枠が横長のまま、文字が縦向きらしいコマが続いたら知らせる
-      $('hintline').hidden = !(running === 'camera' && shape === 'h' && live.turn >= 4 && !good.length);
-      if (!$('hintline').hidden) $('hintline').textContent = '文字が縦向きのようです。紙を回すか「枠を縦に」を押してください';
+      $('hintline').hidden = !(running === 'camera' && live.turn >= 6 && !good.length);
+      if (!$('hintline').hidden) $('hintline').textContent = '文字が縦向きのようです。紙の向きを変えてみてください';
       return after;
     }).catch(function (err) {
       if (byAi && !useAi()) { setState('前の方式の文字認識に切り替えます…'); return; } // 次の回から Tesseract で読む
@@ -3551,11 +3726,13 @@
     });
   }
 
+  var ocrReadyLogged = false;
   function startLoops() {
     barVoter.reset(); ocrVoter.reset();
     live.startedAt = Date.now(); live.turn = 0;
     barTick();
-    if (settings.ocr) getReader().then(function () { ocrLoop(); }, function (err) { setState(err.message); });
+    var readyAt = Date.now();
+    if (settings.ocr) getReader().then(function () { if (!ocrReadyLogged) { ocrReadyLogged = true; tlog('ocrReady', { ms: Date.now() - readyAt }); } ocrLoop(); }, function (err) { setState(err.message); });
   }
 
   var camRun = null; // 試験の記録：いま動いているカメラの始まり
@@ -3575,7 +3752,7 @@
     if (video.src) { URL.revokeObjectURL(video.src); video.removeAttribute('src'); }
     video.srcObject = null;
     $('viewer').classList.remove('running');
-    $('guide').hidden = true; $('torchBtn').hidden = true; $('shapeBtn').hidden = true; $('hintline').hidden = true;
+    $('guide').hidden = true; $('torchBtn').hidden = true; $('hintline').hidden = true;
     $('flipBtn').hidden = true; $('viewer').classList.remove('mirror'); torchOn = false;
     $('camBtn').textContent = 'カメラを起動'; $('camBtn').classList.add('primary');
     barVoter.reset(); ocrVoter.reset();
@@ -3655,7 +3832,7 @@
       running = 'camera';
       if (window.LPSTest) window.LPSTest.add('camera', { ms: Date.now() - askedAt, history: history.length, rows: list.length, lists: lsMeta.items.length, size: video.videoWidth + 'x' + video.videoHeight, facing: camInfo.facing, engine: useAi() ? 'ai' : 'tesseract', ocr: settings.ocr, still: !!settings.still, checkDigit: settings.check, holdOk: settings.holdOk, holdNg: settings.holdNg, speak: !!settings.speak });
       camRun = { at: Date.now(), skipped: live.skipped || 0 };
-      $('empty').hidden = true; $('guide').hidden = false; $('shapeBtn').hidden = false; setShape(shape); $('viewer').classList.add('running');
+      $('empty').hidden = true; $('guide').hidden = false; resetTurn(); $('viewer').classList.add('running');
       $('viewer').classList.toggle('mirror', camInfo.mirrored); // 表示だけ反転。grabTo は video の元の画素を写すので読み取りは反転しない
       $('camBtn').textContent = 'カメラを止める'; $('camBtn').classList.remove('primary');
       updateFlipBtn();
